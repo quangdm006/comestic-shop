@@ -100,3 +100,45 @@
 .card__badge, .card__tag, .card__quick { z-index: 1; }
 .order__product { display: flex; align-items: center; gap: 10px; }
 .order__thumb { position: relative; width: 40px; height: 40px; flex: none; border-radius: 6px; overflow: hidden; display: grid; place-items: center; font-size: 22px; background: var(--accent-soft); }
+
+/* ===== Icon SVG (lucide) thay cho emoji ===== */
+.topbar__inner span, .nav__links a, .contact li, .nav__cat > button { display: inline-flex; align-items: center; gap: 6px; }
+.header__icon { display: inline-grid; place-items: center; }
+.header__burger { display: none; place-items: center; }
+.search button { display: grid; place-items: center; color: #fff; }
+.fc { display: grid; place-items: center; }
+.commits span { color: var(--accent); display: grid; place-items: center; }
+.flash__head h2 { display: inline-flex; align-items: center; gap: 8px; }
+.cart__empty svg { color: var(--accent); }
+
+/* Lối tắt danh mục: ảnh tròn thay emoji */
+.quick__item span { overflow: hidden; padding: 0; border: 2px solid #fff; box-shadow: 0 0 0 2px var(--accent-soft); }
+.quick__item span img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
+.quick__item:hover span { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); }
+.quick__item:hover span img { transform: scale(1.12); }
+
+/* Slide: ảnh sản phẩm trong khung bo góc bên phải */
+.slide__img { position: absolute; right: 6%; top: 50%; transform: translateY(-50%) rotate(3deg); height: 78%; aspect-ratio: 1; object-fit: cover; border-radius: 20px; border: 6px solid rgba(255,255,255,.85); box-shadow: 0 18px 40px rgba(0,0,0,.3); }
+
+/* Thương hiệu: ảnh sản phẩm bán chạy của hãng */
+.brand__banner { position: relative; overflow: hidden; height: 110px; }
+.brand__banner .thumb__img { transition: transform .3s; }
+.brand:hover .brand__banner .thumb__img { transform: scale(1.06); }
+
+@media (max-width: 768px) {
+  .header__burger { display: grid; }
+  .slide__img { height: 52%; right: 4%; top: auto; bottom: 8%; transform: rotate(3deg); }
+}
+/* Chừa chỗ cho ảnh slide bên phải */
+.slide h3 { max-width: 52%; }
+.slide p { max-width: 48%; }
+
+/* Tin tức: icon trên nền màu, nguồn tin + link bài gốc */
+.news__img { color: var(--accent); }
+.news__main, .news__item { color: inherit; }
+.news__meta { display: inline-flex; align-items: center; gap: 4px; }
+.news__item .news__desc { font-size: 13px; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.news__main .news__img { aspect-ratio: 21/9; background-image: radial-gradient(circle at 30% 20%, rgba(255,255,255,.7), transparent 60%) !important; }
+.news__img { overflow: hidden; }
+.news__img img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
+.news__main:hover .news__img img, .news__item:hover .news__img img { transform: scale(1.05); }

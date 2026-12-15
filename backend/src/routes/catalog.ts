@@ -61,7 +61,18 @@ export function catalogRouter(pool: Pool) {
   });
 
   router.get('/api/brands', async (_req, res) => {
-    const { rows } = await pool.query(`SELECT id, name, note, emoji, bg FROM brands ORDER BY id`);
+    // coverImage: ảnh của sản phẩm bán chạy nhất thuộc thương hiệu, dùng làm ảnh đại diện.
+    // Lấy từ dữ liệu có sẵn nên không cần thêm cột; đổi sản phẩm bán chạy thì ảnh tự đổi theo.
+    const { rows } = await pool.query(
+      `SELECT b.id, b.name, b.note, b.emoji, b.bg, top.image_url AS "coverImage"
+       FROM brands b
+       LEFT JOIN LATERAL (
+         SELECT image_url FROM products p
+         WHERE p.brand_id = b.id AND p.image_url IS NOT NULL
+         ORDER BY p.sold DESC, p.id LIMIT 1
+       ) top ON true
+       ORDER BY b.id`,
+    );
     res.json(rows);
   });
 

@@ -1,3 +1,4 @@
+import { Flame, Menu, PackageSearch, Search as SearchIcon, ShoppingBag, UserRound, Zap } from 'lucide-react';
 import { ProductImage } from './ProductImage.tsx';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -20,20 +21,20 @@ export function Header({ categories }: { categories: CategoryNode[] }) {
   return (
     <header className="header">
       <div className="container header__inner">
-        <button className="icon-btn header__burger" aria-label="Menu" onClick={() => openDrawer('menu')}>☰</button>
+        <button className="icon-btn header__burger" aria-label="Menu" onClick={() => openDrawer('menu')}><Menu size={24} /></button>
         <Link to="/" className="logo">GLOW<span>IE</span></Link>
         <Search />
         <div className="header__actions">
           <a href="#" className="header__action" onClick={e => e.preventDefault()}>
-            <span className="header__icon">👤</span>
+            <span className="header__icon"><UserRound size={22} strokeWidth={1.8} /></span>
             <span className="header__text"><small>Đăng nhập / Đăng ký</small><b>Tài khoản</b></span>
           </a>
           <Link to="/orders/lookup" className="header__action hide-sm">
-            <span className="header__icon">📦</span>
+            <span className="header__icon"><PackageSearch size={22} strokeWidth={1.8} /></span>
             <span className="header__text"><small>Tra cứu</small><b>Đơn hàng</b></span>
           </Link>
           <button className="header__action cart-btn" onClick={() => openDrawer('cart')}>
-            <span className="header__icon">🛒<em className="badge" ref={badgeRef}>{cartCount}</em></span>
+            <span className="header__icon"><ShoppingBag size={22} strokeWidth={1.8} /><em className="badge" ref={badgeRef}>{cartCount}</em></span>
             <span className="header__text"><small>Giỏ hàng</small><b>của bạn</b></span>
           </button>
         </div>
@@ -44,7 +45,7 @@ export function Header({ categories }: { categories: CategoryNode[] }) {
           <MegaMenu categories={categories} />
           <ul className="nav__links">
             {NAV_LINKS.map(l => (
-              <li key={l.label}><Link to={l.to} className={l.highlight ? 'hl' : ''}>{l.label}</Link></li>
+              <li key={l.label}><Link to={l.to} className={l.highlight ? 'hl' : ''}>{l.label}{l.icon === 'flame' && <Flame size={15} />}{l.icon === 'zap' && <Zap size={15} />}</Link></li>
             ))}
           </ul>
         </div>
@@ -61,7 +62,7 @@ function MegaMenu({ categories }: { categories: CategoryNode[] }) {
   return (
     <div className="nav__cat" onMouseLeave={() => setOpen(false)}>
       <button className="nav__cat-btn" onMouseEnter={() => setOpen(true)} onClick={() => setOpen(o => !o)}>
-        ☰ Danh mục sản phẩm
+        <Menu size={18} /> Danh mục sản phẩm
       </button>
       {categories.length > 0 && (
         <div className={`mega ${open ? 'open' : ''}`} onClick={() => setOpen(false)}>
@@ -140,7 +141,7 @@ function Search() {
         onChange={e => { setQ(e.target.value); setShow(true); }}
         onFocus={() => setShow(true)}
       />
-      <button type="submit" aria-label="Tìm kiếm">🔍</button>
+      <button type="submit" aria-label="Tìm kiếm"><SearchIcon size={18} strokeWidth={2.2} /></button>
       <div className={`search__suggest ${show && results ? 'show' : ''}`}>
         {results?.length ? results.map(p => (
           <div key={p.id} className="suggest-item" onClick={() => { setShow(false); openQuickView(p.id); }}>

@@ -3,7 +3,10 @@
 // - khi chạy thật: Ingress/nginx định tuyến /api tới service backend
 // Nhờ vậy cùng một bản build chạy được ở mọi môi trường (dev, prod).
 
-export type Brand = { id: number; name: string; note: string | null; emoji: string | null; bg: string | null };
+export type Brand = {
+  id: number; name: string; note: string | null; emoji: string | null; bg: string | null;
+  coverImage: string | null; // ảnh sản phẩm bán chạy nhất của hãng
+};
 export type CategoryNode = { id: number; name: string; slug: string; children: CategoryNode[] };
 
 export type Product = {

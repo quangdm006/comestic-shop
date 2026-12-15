@@ -1,7 +1,9 @@
+import { CalendarDays, Droplets, ExternalLink, Gift, RotateCcw, ShieldCheck, Sparkles, Sun, Truck, Zap } from 'lucide-react';
+import { ProductImage } from '../components/ProductImage.tsx';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.ts';
-import { BEST_TABS, KEYWORDS, NEWS, NEWS_BG, NEWS_TABS, QUICK_LINKS, SLIDES } from '../content.ts';
+import { BEST_TABS, KEYWORDS, NEWS, NEWS_BG, NEWS_TABS, QUICK_LINKS, SLIDES, type News, type NewsIcon } from '../content.ts';
 import { ErrorBox, ProductList } from '../components/ProductCard.tsx';
 import { useApi } from '../useApi.ts';
 
@@ -18,7 +20,7 @@ export function Home() {
 
       <section className="container quick">
         {QUICK_LINKS.map(q => (
-          <Link key={q.label} to={q.to} className="quick__item"><span>{q.emoji}</span>{q.label}</Link>
+          <Link key={q.label} to={q.to} className="quick__item"><span><img src={q.image} alt="" loading="lazy" /></span>{q.label}</Link>
         ))}
       </section>
 
@@ -60,10 +62,10 @@ export function Home() {
       <News />
 
       <section className="container commits">
-        <div><span>✅</span><b>100% chính hãng</b><small>Cam kết hoàn tiền 200% nếu phát hiện hàng giả</small></div>
-        <div><span>🔄</span><b>Đổi trả 30 ngày</b><small>Thủ tục đơn giản, nhanh chóng</small></div>
-        <div><span>🚚</span><b>Giao nhanh 2h</b><small>Nội thành Hà Nội &amp; TP.HCM</small></div>
-        <div><span>🎁</span><b>Quà tặng hấp dẫn</b><small>Tích điểm thành viên mỗi đơn hàng</small></div>
+        <div><span><ShieldCheck size={30} strokeWidth={1.6} /></span><b>100% chính hãng</b><small>Cam kết hoàn tiền 200% nếu phát hiện hàng giả</small></div>
+        <div><span><RotateCcw size={30} strokeWidth={1.6} /></span><b>Đổi trả 30 ngày</b><small>Thủ tục đơn giản, nhanh chóng</small></div>
+        <div><span><Truck size={30} strokeWidth={1.6} /></span><b>Giao nhanh 2h</b><small>Nội thành Hà Nội &amp; TP.HCM</small></div>
+        <div><span><Gift size={30} strokeWidth={1.6} /></span><b>Quà tặng hấp dẫn</b><small>Tích điểm thành viên mỗi đơn hàng</small></div>
       </section>
     </>
   );
@@ -96,7 +98,7 @@ function Slider() {
           <div key={s.title} className="slide" style={{ background: s.bg }}>
             <small>{s.tag}</small><h3>{s.title}</h3><p>{s.text}</p>
             <a href="#flash" className="btn-primary">Mua ngay</a>
-            <span className="slide__emoji">{s.emoji}</span>
+            <img className="slide__img" src={s.image} alt="" />
           </div>
         ))}
       </div>
@@ -146,7 +148,7 @@ function FlashSale() {
   return (
     <section className="container section flash" id="flash">
       <div className="flash__head">
-        <h2>⚡ FLASH SALE</h2>
+        <h2><Zap size={26} fill="currentColor" /> FLASH SALE</h2>
         <Countdown />
       </div>
       <Carousel><ProductList items={data} loading={loading} error={error} retry={retry} flash row /></Carousel>
@@ -166,7 +168,9 @@ function Brands() {
         <div className="brands">
           {data?.map(b => (
             <Link key={b.id} to={`/products?brand=${b.id}`} className="brand">
-              <div className="brand__banner" style={{ background: b.bg ?? undefined }}>{b.emoji}</div>
+              <div className="brand__banner" style={{ background: b.bg ?? undefined }}>
+                <ProductImage src={b.coverImage} emoji={b.emoji} alt="" />
+              </div>
               <div className="brand__logo">{b.name}<small>{b.note}</small></div>
             </Link>
           ))}
@@ -224,8 +228,35 @@ function Suggestions() {
   );
 }
 
+const NEWS_ICONS: Record<NewsIcon, typeof Zap> = {
+  event: CalendarDays, sparkles: Sparkles, sun: Sun, droplet: Droplets, zap: Zap, truck: Truck, gift: Gift,
+};
+
+// Một tin: link ra bài gốc (tab mới) hoặc link trong shop.
+function NewsLink({ n, className, children }: { n: News; className: string; children: ReactNode }) {
+  if (n.url) return <a className={className} href={n.url} target="_blank" rel="noopener noreferrer">{children}</a>;
+  return <Link className={className} to={n.to ?? '/'}>{children}</Link>;
+}
+
+// Ảnh tin; ảnh lỗi thì hiện icon trên nền màu.
+function NewsImage({ n, size }: { n: News; size: number }) {
+  const [failed, setFailed] = useState(false);
+  const Icon = NEWS_ICONS[n.icon];
+  if (failed) return <Icon size={size} strokeWidth={1.4} />;
+  return <img src={n.image} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />;
+}
+
+function NewsMeta({ n }: { n: News }) {
+  return (
+    <small className="news__meta">
+      {n.source && <>{n.source}</>}{n.source && n.date && ' · '}{n.date}
+      {n.url && <ExternalLink size={12} />}
+    </small>
+  );
+}
+
 function News() {
-  const [tab, setTab] = useState<(typeof NEWS_TABS)[number]['key']>('su-kien');
+  const [tab, setTab] = useState<(typeof NEWS_TABS)[number]['key']>('tin-tuc');
   const [main, ...rest] = NEWS[tab];
   return (
     <section className="container section" id="news">
@@ -238,16 +269,16 @@ function News() {
         </div>
       </div>
       <div className="news">
-        <div className="news__main">
-          <div className="news__img" style={{ background: NEWS_BG[0] }}>{main.emoji}</div>
-          <h3>{main.title}</h3><small>{main.date}</small><p>{main.desc}</p>
-        </div>
+        <NewsLink n={main} className="news__main">
+          <div className="news__img" style={{ background: NEWS_BG[0] }}><NewsImage key={main.title} n={main} size={72} /></div>
+          <h3>{main.title}</h3><NewsMeta n={main} /><p>{main.desc}</p>
+        </NewsLink>
         <div className="news__side">
           {rest.map((n, i) => (
-            <div key={n.title} className="news__item">
-              <div className="news__img" style={{ background: NEWS_BG[i + 1] }}>{n.emoji}</div>
-              <div><h4>{n.title}</h4><small>{n.date}</small></div>
-            </div>
+              <NewsLink key={n.title} n={n} className="news__item">
+                <div className="news__img" style={{ background: NEWS_BG[i + 1] }}><NewsImage n={n} size={40} /></div>
+                <div><h4>{n.title}</h4><NewsMeta n={n} /><p className="news__desc">{n.desc}</p></div>
+              </NewsLink>
           ))}
         </div>
       </div>

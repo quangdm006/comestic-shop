@@ -1,3 +1,4 @@
+import { ArrowUp, Clock, Mail, MapPin, MessageCircle, Phone, Truck, Zap } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { api } from '../api.ts';
@@ -16,8 +17,8 @@ export function Layout() {
     <>
       <div className="topbar">
         <div className="container topbar__inner">
-          <span>🚚 Miễn phí giao hàng cho đơn từ 299K</span>
-          <span className="topbar__mid">⚡ Giao nhanh 2h nội thành</span>
+          <span><Truck size={15} /> Miễn phí giao hàng cho đơn từ 299K</span>
+          <span className="topbar__mid"><Zap size={15} /> Giao nhanh 2h nội thành</span>
           <span>Hotline: <a href="tel:19001234">1900 1234</a></span>
         </div>
       </div>
@@ -50,10 +51,10 @@ function FloatContact() {
   }, []);
   return (
     <div className="float-contact">
-      <a href="tel:19001234" className="fc fc-phone" title="Hotline">📞</a>
-      <a href="#" className="fc fc-msg" title="Messenger" onClick={e => e.preventDefault()}>💬</a>
+      <a href="tel:19001234" className="fc fc-phone" title="Hotline"><Phone size={20} /></a>
+      <a href="#" className="fc fc-msg" title="Messenger" onClick={e => e.preventDefault()}><MessageCircle size={21} /></a>
       <a href="#" className="fc fc-zalo" title="Zalo" onClick={e => e.preventDefault()}>Z</a>
-      <button className={`fc fc-top ${showTop ? 'show' : ''}`} title="Lên đầu trang" onClick={() => window.scrollTo({ top: 0 })}>↑</button>
+      <button className={`fc fc-top ${showTop ? 'show' : ''}`} title="Lên đầu trang" onClick={() => window.scrollTo({ top: 0 })}><ArrowUp size={20} /></button>
     </div>
   );
 }
@@ -63,7 +64,7 @@ function Footer() {
   const subscribe = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     e.currentTarget.reset();
-    toast('💌 Cảm ơn bạn đã đăng ký nhận bản tin!');
+    toast('Cảm ơn bạn đã đăng ký nhận bản tin!');
   };
   const noop = (e: MouseEvent) => e.preventDefault();
   return (
@@ -109,10 +110,10 @@ function Footer() {
         <div>
           <h4>Liên hệ</h4>
           <ul className="contact">
-            <li>📍 Hệ thống 20+ cửa hàng</li>
-            <li>📞 Hotline: <a href="tel:19001234">1900 1234</a></li>
-            <li>✉️ Email: hotro@glowie.vn</li>
-            <li>🕘 8:00 – 22:00 tất cả các ngày</li>
+            <li><MapPin size={16} /> Hệ thống 20+ cửa hàng</li>
+            <li><Phone size={16} /> Hotline: <a href="tel:19001234">1900 1234</a></li>
+            <li><Mail size={16} /> Email: hotro@glowie.vn</li>
+            <li><Clock size={16} /> 8:00 – 22:00 tất cả các ngày</li>
           </ul>
           <div className="payments"><span>VISA</span><span>Master</span><span>MoMo</span><span>COD</span></div>
         </div>

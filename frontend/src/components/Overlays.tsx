@@ -1,3 +1,4 @@
+import { ShoppingBag, X } from 'lucide-react';
 import { ProductImage } from './ProductImage.tsx';
 // Các lớp nổi: giỏ hàng, menu mobile, xem nhanh sản phẩm, thông báo.
 import { useEffect, useState } from 'react';
@@ -33,7 +34,7 @@ function MobileMenu({ categories }: { categories: CategoryNode[] }) {
   const { drawer, closeAll } = useStore();
   return (
     <aside className={`mobile-menu ${drawer === 'menu' ? 'open' : ''}`}>
-      <div className="drawer__head"><b>Danh mục</b><button className="icon-btn" onClick={closeAll}>✕</button></div>
+      <div className="drawer__head"><b>Danh mục</b><button className="icon-btn" aria-label="Đóng" onClick={closeAll}><X size={20} /></button></div>
       <ul>
         {categories.map(c => (
           <li key={c.id}><Link to={`/products?category=${c.slug}`} onClick={closeAll}>{c.name}</Link></li>
@@ -51,7 +52,7 @@ function CartDrawer() {
     <aside className={`cart ${drawer === 'cart' ? 'open' : ''}`}>
       <div className="drawer__head">
         <b>Giỏ hàng ({cartCount})</b>
-        <button className="icon-btn" onClick={closeAll}>✕</button>
+        <button className="icon-btn" aria-label="Đóng" onClick={closeAll}><X size={20} /></button>
       </div>
       <div className="cart__items">
         {cart.length ? cart.map(i => (
@@ -68,7 +69,7 @@ function CartDrawer() {
             </div>
             <button className="cart-item__remove" title="Xóa" onClick={() => removeFromCart(i.id)}>🗑</button>
           </div>
-        )) : <div className="cart__empty"><div>🛒</div>Giỏ hàng của bạn đang trống</div>}
+        )) : <div className="cart__empty"><div><ShoppingBag size={48} strokeWidth={1.4} /></div>Giỏ hàng của bạn đang trống</div>}
       </div>
       <div className="cart__foot">
         <div className="cart__total"><span>Tạm tính</span><b>{money(cartTotal)}</b></div>
@@ -90,7 +91,7 @@ function QuickView({ id }: { id: number }) {
   return (
     <div className="modal show" onClick={e => { if (e.target === e.currentTarget) closeAll(); }}>
       <div className="modal__box">
-        <button className="icon-btn modal__close" onClick={closeAll}>✕</button>
+        <button className="icon-btn modal__close" aria-label="Đóng" onClick={closeAll}><X size={20} /></button>
         {error ? <div className="modal__state"><ErrorBox message={error} retry={retry} /></div>
           : loading || !p ? <div className="modal__state">Đang tải...</div>
           : (
