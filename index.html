@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GLOWIE - Hệ thống mỹ phẩm chính hãng</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- ===== TOP BAR ===== -->
+  <div class="topbar">
+    <div class="container topbar__inner">
+      <span>🚚 Miễn phí giao hàng cho đơn từ 299K</span>
+      <span class="topbar__mid">⚡ Giao nhanh 2h nội thành</span>
+      <span>Hotline: <a href="tel:19001234">1900 1234</a></span>
+    </div>
+  </div>
+
+  <!-- ===== HEADER ===== -->
+  <header class="header" id="header">
+    <div class="container header__inner">
+      <button class="icon-btn header__burger" id="burger" aria-label="Menu">☰</button>
+      <a href="#" class="logo">GLOW<span>IE</span></a>
+
+      <form class="search" id="searchForm">
+        <input type="text" id="searchInput" placeholder="Tìm sản phẩm, thương hiệu bạn mong muốn..." autocomplete="off" />
+        <button type="submit" aria-label="Tìm kiếm">🔍</button>
+        <div class="search__suggest" id="searchSuggest"></div>
+      </form>
+
+      <div class="header__actions">
+        <a href="#" class="header__action">
+          <span class="header__icon">👤</span>
+          <span class="header__text"><small>Đăng nhập / Đăng ký</small><b>Tài khoản</b></span>
+        </a>
+        <a href="#" class="header__action hide-sm">
+          <span class="header__icon">📦</span>
+          <span class="header__text"><small>Tra cứu</small><b>Đơn hàng</b></span>
+        </a>
+        <button class="header__action cart-btn" id="cartBtn">
+          <span class="header__icon">🛒<em class="badge" id="cartCount">0</em></span>
+          <span class="header__text"><small>Giỏ hàng</small><b>của bạn</b></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- NAV -->
+    <nav class="nav" id="nav">
+      <div class="container nav__inner">
+        <div class="nav__cat">
+          <button class="nav__cat-btn">☰ Danh mục sản phẩm</button>
+          <div class="mega" id="mega"></div>
+        </div>
+        <ul class="nav__links">
+          <li><a href="#new">Hàng mới về</a></li>
+          <li><a href="#">Hot combo 🔥</a></li>
+          <li><a href="#deal">Khuyến mại</a></li>
+          <li><a href="#flash" class="hl">Flash Sale ⚡</a></li>
+          <li><a href="#brands">Thương hiệu</a></li>
+          <li><a href="#news">Blog</a></li>
+          <li><a href="#">Hệ thống cửa hàng</a></li>
+        </ul>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Mobile menu -->
+  <div class="overlay" id="overlay"></div>
+  <aside class="mobile-menu" id="mobileMenu">
+    <div class="drawer__head"><b>Danh mục</b><button class="icon-btn" data-close>✕</button></div>
+    <ul id="mobileMenuList"></ul>
+  </aside>
+
+  <main>
+    <!-- ===== HERO ===== -->
+    <section class="container hero">
+      <div class="slider" id="slider">
+        <div class="slider__track" id="sliderTrack"></div>
+        <button class="slider__arrow prev" id="prevSlide">‹</button>
+        <button class="slider__arrow next" id="nextSlide">›</button>
+        <div class="slider__dots" id="sliderDots"></div>
+      </div>
+      <div class="hero__side">
+        <a href="#flash" class="side-banner sb1"><b>FLASH SALE</b><span>Giảm đến 50%</span></a>
+        <a href="#deal" class="side-banner sb2"><b>ĐẶC QUYỀN ONLINE</b><span>Quà tặng mỗi đơn</span></a>
+      </div>
+    </section>
+
+    <!-- Quick categories -->
+    <section class="container quick">
+      <a href="#new" class="quick__item"><span>📌</span>Hàng mới về</a>
+      <a href="#" class="quick__item"><span>💄</span>Son môi</a>
+      <a href="#" class="quick__item"><span>🎨</span>Make up</a>
+      <a href="#" class="quick__item"><span>🧴</span>Skincare</a>
+      <a href="#" class="quick__item"><span>🛁</span>Bodycare</a>
+      <a href="#" class="quick__item"><span>🌸</span>Nước hoa</a>
+      <a href="#" class="quick__item"><span>💇‍♀️</span>Chăm sóc tóc</a>
+      <a href="#news" class="quick__item"><span>📰</span>Blog</a>
+    </section>
+
+    <!-- ===== FLASH SALE ===== -->
+    <section class="container section flash" id="flash">
+      <div class="flash__head">
+        <h2>⚡ FLASH SALE</h2>
+        <div class="countdown" id="countdown">
+          <span>Kết thúc sau</span>
+          <b id="cdH">00</b>:<b id="cdM">00</b>:<b id="cdS">00</b>
+        </div>
+        <a href="#" class="see-all light">Xem tất cả ›</a>
+      </div>
+      <div class="carousel">
+        <button class="carousel__btn prev" data-scroll="flashList" data-dir="-1">‹</button>
+        <div class="product-row" id="flashList"></div>
+        <button class="carousel__btn next" data-scroll="flashList" data-dir="1">›</button>
+      </div>
+    </section>
+
+    <!-- Brand banners -->
+    <section class="container promo-banners">
+      <a href="#" class="promo pb1"><small>Thương hiệu tuần này</small><b>ROSÉ LAB</b><span>Ưu đãi đến 40%</span></a>
+      <a href="#" class="promo pb2"><small>Son mới ra mắt</small><b>VELVET KISS</b><span>Mua 2 tặng 1</span></a>
+      <a href="#" class="promo pb3"><small>Dược mỹ phẩm</small><b>DERMA PURE</b><span>Tặng minisize</span></a>
+    </section>
+
+    <!-- ===== BRANDS ===== -->
+    <section class="container section" id="brands">
+      <div class="section__head">
+        <h2>Thương hiệu</h2>
+        <a href="#" class="see-all">Xem tất cả ›</a>
+      </div>
+      <div class="brands" id="brandList"></div>
+    </section>
+
+    <!-- ===== ĐẶC QUYỀN ONLINE ===== -->
+    <section class="container section" id="deal">
+      <div class="section__head">
+        <h2>Đặc quyền online</h2>
+        <a href="#" class="see-all">Xem tất cả ›</a>
+      </div>
+      <div class="perks">
+        <a href="#" class="perk pk1"><b>Giao hỏa tốc 2H</b><span>Áp dụng nội thành Hà Nội &amp; TP.HCM</span></a>
+        <a href="#" class="perk pk2"><b>Freeship toàn quốc</b><span>Cho đơn hàng từ 299.000đ</span></a>
+      </div>
+    </section>
+
+    <!-- ===== BÁN CHẠY ===== -->
+    <section class="container section">
+      <div class="section__head">
+        <h2>Bán chạy</h2>
+        <div class="tabs" id="bestTabs"></div>
+      </div>
+      <div class="product-grid" id="bestGrid"></div>
+    </section>
+
+    <!-- ===== HÀNG MỚI VỀ ===== -->
+    <section class="container section" id="new">
+      <div class="section__head">
+        <h2>Hàng mới về</h2>
+        <a href="#" class="see-all">Xem tất cả ›</a>
+      </div>
+      <div class="carousel">
+        <button class="carousel__btn prev" data-scroll="newList" data-dir="-1">‹</button>
+        <div class="product-row" id="newList"></div>
+        <button class="carousel__btn next" data-scroll="newList" data-dir="1">›</button>
+      </div>
+    </section>
+
+    <!-- ===== GỢI Ý ===== -->
+    <section class="container section">
+      <div class="section__head">
+        <h2>Gợi ý cho bạn</h2>
+      </div>
+      <div class="product-grid" id="suggestGrid"></div>
+      <div class="center"><button class="btn-outline" id="loadMore">Xem thêm sản phẩm</button></div>
+    </section>
+
+    <!-- ===== TOP TÌM KIẾM ===== -->
+    <section class="container section">
+      <div class="section__head"><h2>Top tìm kiếm</h2></div>
+      <div class="keywords" id="keywords"></div>
+    </section>
+
+    <!-- ===== TIN TỨC ===== -->
+    <section class="container section" id="news">
+      <div class="section__head">
+        <h2>Tin tức</h2>
+        <div class="tabs" id="newsTabs">
+          <button class="tab active" data-cat="su-kien">Sự kiện</button>
+          <button class="tab" data-cat="khuyen-mai">Khuyến mại</button>
+          <button class="tab" data-cat="tips">Tips làm đẹp</button>
+        </div>
+      </div>
+      <div class="news" id="newsList"></div>
+    </section>
+
+    <!-- Commitments -->
+    <section class="container commits">
+      <div><span>✅</span><b>100% chính hãng</b><small>Cam kết hoàn tiền 200% nếu phát hiện hàng giả</small></div>
+      <div><span>🔄</span><b>Đổi trả 30 ngày</b><small>Thủ tục đơn giản, nhanh chóng</small></div>
+      <div><span>🚚</span><b>Giao nhanh 2h</b><small>Nội thành Hà Nội &amp; TP.HCM</small></div>
+      <div><span>🎁</span><b>Quà tặng hấp dẫn</b><small>Tích điểm thành viên mỗi đơn hàng</small></div>
+    </section>
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="footer">
+    <div class="newsletter">
+      <div class="container newsletter__inner">
+        <div>
+          <h3>Đăng ký nhận bản tin</h3>
+          <p>Đừng bỏ lỡ hàng ngàn sản phẩm và chương trình siêu hấp dẫn</p>
+        </div>
+        <form class="newsletter__form" id="newsletterForm">
+          <input type="email" placeholder="Nhập email của bạn" required />
+          <button type="submit">Đăng ký</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="container footer__grid">
+      <div>
+        <a href="#" class="logo logo--light">GLOW<span>IE</span></a>
+        <p>GLOWIE là hệ thống mỹ phẩm chính hãng, kết hợp mua sắm online và trải nghiệm tại cửa hàng, quy tụ hơn 300 thương hiệu trong và ngoài nước.</p>
+        <p class="slogan">GLOWIE – Shine your own way!</p>
+        <div class="socials">
+          <a href="#" aria-label="Facebook">f</a><a href="#" aria-label="Instagram">◎</a>
+          <a href="#" aria-label="YouTube">▶</a><a href="#" aria-label="TikTok">♪</a><a href="#" aria-label="Zalo">Z</a>
+        </div>
+      </div>
+      <div>
+        <h4>Chính sách</h4>
+        <ul>
+          <li><a href="#">Chính sách và quy định chung</a></li>
+          <li><a href="#">Hình thức thanh toán</a></li>
+          <li><a href="#">Chính sách đổi trả và hoàn tiền</a></li>
+          <li><a href="#">Phí vận chuyển và giao hàng</a></li>
+          <li><a href="#">Chính sách bảo mật thông tin</a></li>
+          <li><a href="#">Hướng dẫn mua hàng</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Về GLOWIE</h4>
+        <ul>
+          <li><a href="#">Giới thiệu</a></li>
+          <li><a href="#">Tin tức sự kiện</a></li>
+          <li><a href="#">Tips làm đẹp</a></li>
+          <li><a href="#">Khách hàng thân thiết</a></li>
+          <li><a href="#">Tuyển dụng</a></li>
+          <li><a href="#">Liên hệ</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Liên hệ</h4>
+        <ul class="contact">
+          <li>📍 Hệ thống 20+ cửa hàng — <a href="#">Xem tất cả</a></li>
+          <li>📞 Hotline: <a href="tel:19001234">1900 1234</a></li>
+          <li>✉️ Email: <a href="#">hotro@glowie.vn</a></li>
+          <li>🕘 8:00 – 22:00 tất cả các ngày</li>
+        </ul>
+        <div class="payments"><span>VISA</span><span>Master</span><span>MoMo</span><span>COD</span></div>
+      </div>
+    </div>
+    <div class="footer__bottom">© 2026 GLOWIE. Website demo – dữ liệu sản phẩm chỉ mang tính minh họa.</div>
+  </footer>
+
+  <!-- Floating contact -->
+  <div class="float-contact">
+    <a href="tel:19001234" class="fc fc-phone" title="Hotline">📞</a>
+    <a href="#" class="fc fc-msg" title="Messenger">💬</a>
+    <a href="#" class="fc fc-zalo" title="Zalo">Z</a>
+    <button class="fc fc-top" id="toTop" title="Lên đầu trang">↑</button>
+  </div>
+
+  <!-- Cart drawer -->
+  <aside class="cart" id="cart">
+    <div class="drawer__head"><b>Giỏ hàng (<span id="cartCount2">0</span>)</b><button class="icon-btn" data-close>✕</button></div>
+    <div class="cart__items" id="cartItems"></div>
+    <div class="cart__foot">
+      <div class="cart__total"><span>Tạm tính</span><b id="cartTotal">0đ</b></div>
+      <button class="btn-primary block" id="checkoutBtn">Thanh toán</button>
+    </div>
+  </aside>
+
+  <!-- Quick view modal -->
+  <div class="modal" id="modal">
+    <div class="modal__box">
+      <button class="icon-btn modal__close" data-close>✕</button>
+      <div class="modal__body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
