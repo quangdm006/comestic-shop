@@ -109,7 +109,7 @@ export function ordersRouter(pool: Pool) {
       `SELECT o.id, o.customer_name AS "customerName", o.phone, o.address, o.total, o.status,
               o.created_at AS "createdAt",
               json_agg(json_build_object(
-                'productId', oi.product_id, 'name', p.name, 'emoji', p.emoji,
+                'productId', oi.product_id, 'name', p.name, 'emoji', p.emoji, 'imageUrl', p.image_url,
                 'quantity', oi.quantity, 'unitPrice', oi.unit_price
               ) ORDER BY oi.id) AS items
        FROM orders o

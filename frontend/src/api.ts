@@ -10,6 +10,7 @@ export type Product = {
   id: number;
   name: string;
   emoji: string | null;
+  imageUrl: string | null;
   price: number;
   oldPrice: number | null;
   stock: number;
@@ -51,7 +52,7 @@ export type Order = {
   total: number;
   status: OrderStatus;
   createdAt: string;
-  items: { productId: number; name: string; emoji?: string; quantity: number; unitPrice: number }[];
+  items: { productId: number; name: string; emoji?: string; imageUrl?: string | null; quantity: number; unitPrice: number }[];
 };
 
 export type Shortage = { productId: number; name: string; requested: number; available: number };

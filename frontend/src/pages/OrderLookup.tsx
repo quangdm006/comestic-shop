@@ -1,3 +1,4 @@
+import { ProductImage } from '../components/ProductImage.tsx';
 // Tra cứu đơn hàng bằng mã đơn + số điện thoại đặt hàng.
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router';
@@ -75,7 +76,7 @@ export function OrderLookup() {
             <tbody>
               {order.items.map(i => (
                 <tr key={i.productId}>
-                  <td>{i.emoji} {i.name}</td>
+                  <td className="order__product"><span className="order__thumb"><ProductImage src={i.imageUrl} emoji={i.emoji} alt={i.name} /></span>{i.name}</td>
                   <td>{money(i.unitPrice)}</td>
                   <td>{i.quantity}</td>
                   <td>{money(i.unitPrice * i.quantity)}</td>

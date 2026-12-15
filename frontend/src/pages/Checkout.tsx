@@ -1,3 +1,4 @@
+import { ProductImage } from '../components/ProductImage.tsx';
 // Trang thanh toán: form thông tin giao hàng + tóm tắt giỏ hàng.
 // Tổng tiền hiển thị ở đây chỉ là tạm tính; backend tính lại từ giá trong DB.
 import { useState, type FormEvent } from 'react';
@@ -120,7 +121,7 @@ export function Checkout() {
         <div className="section__head"><h2>Đơn hàng</h2></div>
         {cart.map(i => (
           <div className="cart-item" key={i.id}>
-            <div className="thumb" style={{ background: thumbBg(i.id) }}>{i.emoji}</div>
+            <div className="thumb" style={{ background: thumbBg(i.id) }}><ProductImage src={i.imageUrl} emoji={i.emoji} alt={i.name} /></div>
             <div>
               <div className="cart-item__name">{i.name}</div>
               <div className="qty">

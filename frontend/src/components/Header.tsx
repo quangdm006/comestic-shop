@@ -1,3 +1,4 @@
+import { ProductImage } from './ProductImage.tsx';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api, type CategoryNode, type Product } from '../api.ts';
@@ -143,7 +144,7 @@ function Search() {
       <div className={`search__suggest ${show && results ? 'show' : ''}`}>
         {results?.length ? results.map(p => (
           <div key={p.id} className="suggest-item" onClick={() => { setShow(false); openQuickView(p.id); }}>
-            <div className="thumb" style={{ background: thumbBg(p.id) }}>{p.emoji}</div>
+            <div className="thumb" style={{ background: thumbBg(p.id) }}><ProductImage src={p.imageUrl} emoji={p.emoji} alt={p.name} /></div>
             <div><div>{p.name}</div><b>{money(p.price)}</b></div>
           </div>
         )) : <div className="suggest-empty">Không tìm thấy sản phẩm phù hợp</div>}

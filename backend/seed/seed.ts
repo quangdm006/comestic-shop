@@ -1,7 +1,8 @@
 // Đưa dữ liệu khởi tạo (danh mục, thương hiệu, sản phẩm) vào DB.
 // Chạy lại nhiều lần không tạo trùng: mọi lệnh INSERT dùng ON CONFLICT dựa trên
 // các cột UNIQUE (categories.slug, brands.name, products(brand_id, name)).
-// Dữ liệu đã có thì giữ nguyên (không ghi đè tồn kho, số đã bán...).
+// Dữ liệu đã có thì giữ nguyên (không ghi đè tồn kho, số đã bán...). Riêng ảnh:
+// sản phẩm cũ chưa có ảnh (image_url NULL) thì được điền ảnh mặc định.
 import 'dotenv/config';
 import pg from 'pg';
 import { BRANDS, CATEGORIES, PRODUCTS } from './data.ts';
@@ -77,7 +78,7 @@ async function main() {
     );
 
     let inserted = 0;
-    for (const [i, [brand, name, emoji, price, oldPrice, category, rating, sold]] of PRODUCTS.entries()) {
+    for (const [i, [brand, name, emoji, price, oldPrice, category, rating, sold, image]] of PRODUCTS.entries()) {
       const categoryId = rootIds.get(category);
       const brandId = brandIds.get(brand);
       if (!categoryId || !brandId) throw new Error(`Không tìm thấy danh mục/thương hiệu cho "${name}"`);
@@ -85,14 +86,19 @@ async function main() {
       const stock = 20 + ((i * 37) % 181);
       // Sản phẩm sau trong danh sách được coi là mới hơn (giống mục "Hàng mới về" gốc).
       const daysAgo = PRODUCTS.length - i;
-      const { rowCount } = await client.query(
+      const imageUrl = `/images/products/${image}.jpg`;
+      // Đã có sản phẩm: chỉ điền ảnh khi đang trống, không đè ảnh đã được đổi sau này.
+      // "xmax = 0" là cách PostgreSQL cho biết dòng vừa được INSERT (không phải UPDATE).
+      const { rows: res } = await client.query<{ inserted: boolean }>(
         `INSERT INTO products (category_id, brand_id, name, emoji, price, old_price, stock,
-                               rating, sold, is_flash_sale, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now() - make_interval(days => $11))
-         ON CONFLICT (brand_id, name) DO NOTHING`,
-        [categoryId, brandId, name, emoji, price, oldPrice, stock, rating, sold, flashNames.has(name), daysAgo],
+                               rating, sold, is_flash_sale, created_at, image_url)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now() - make_interval(days => $11), $12)
+         ON CONFLICT (brand_id, name) DO UPDATE SET image_url = EXCLUDED.image_url
+           WHERE products.image_url IS NULL
+         RETURNING (xmax = 0) AS inserted`,
+        [categoryId, brandId, name, emoji, price, oldPrice, stock, rating, sold, flashNames.has(name), daysAgo, imageUrl],
       );
-      inserted += rowCount ?? 0;
+      if (res[0]?.inserted) inserted++;
     }
 
     await client.query('COMMIT');

@@ -1,3 +1,4 @@
+import { ProductImage } from './ProductImage.tsx';
 // Các lớp nổi: giỏ hàng, menu mobile, xem nhanh sản phẩm, thông báo.
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -55,7 +56,7 @@ function CartDrawer() {
       <div className="cart__items">
         {cart.length ? cart.map(i => (
           <div className="cart-item" key={i.id}>
-            <div className="thumb" style={{ background: thumbBg(i.id) }}>{i.emoji}</div>
+            <div className="thumb" style={{ background: thumbBg(i.id) }}><ProductImage src={i.imageUrl} emoji={i.emoji} alt={i.name} /></div>
             <div>
               <div className="cart-item__name">{i.name}</div>
               <div className="cart-item__price">{money(i.price)}</div>
@@ -94,7 +95,7 @@ function QuickView({ id }: { id: number }) {
           : loading || !p ? <div className="modal__state">Đang tải...</div>
           : (
             <div className="modal__body">
-              <div className="thumb" style={{ background: thumbBg(p.id) }}>{p.emoji}</div>
+              <div className="thumb" style={{ background: thumbBg(p.id) }}><ProductImage src={p.imageUrl} emoji={p.emoji} alt={p.name} /></div>
               <div>
                 <div className="card__brand">{p.brand.name}</div>
                 <h3>{p.name}</h3>

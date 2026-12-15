@@ -7,7 +7,7 @@ import { HttpError } from '../errors.ts';
 // Cột trả về cho một sản phẩm. JOIN để lấy luôn tên thương hiệu và danh mục,
 // thay vì frontend phải gọi thêm API.
 const PRODUCT_COLUMNS = `
-  p.id, p.name, p.emoji, p.price, p.old_price AS "oldPrice", p.stock, p.rating, p.sold,
+  p.id, p.name, p.emoji, p.image_url AS "imageUrl", p.price, p.old_price AS "oldPrice", p.stock, p.rating, p.sold,
   p.is_flash_sale AS "isFlashSale", p.created_at AS "createdAt",
   json_build_object('id', b.id, 'name', b.name) AS brand,
   json_build_object('id', c.id, 'name', c.name, 'slug', c.slug) AS category`;

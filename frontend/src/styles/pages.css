@@ -90,3 +90,13 @@
   .listing__main .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .order__meta { grid-template-columns: 1fr; }
 }
+
+/* Ảnh sản phẩm: lấp đầy khung .thumb (khung vuông có sẵn từ base.css) */
+.thumb { overflow: hidden; }
+.thumb__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
+.card:hover .thumb__img { transform: scale(1.05); }
+.suggest-item .thumb, .cart-item .thumb { position: relative; }
+/* Nhãn giảm giá, "Giao 2h", "Xem nhanh" nằm trên ảnh */
+.card__badge, .card__tag, .card__quick { z-index: 1; }
+.order__product { display: flex; align-items: center; gap: 10px; }
+.order__thumb { position: relative; width: 40px; height: 40px; flex: none; border-radius: 6px; overflow: hidden; display: grid; place-items: center; font-size: 22px; background: var(--accent-soft); }

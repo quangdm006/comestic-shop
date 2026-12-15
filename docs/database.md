@@ -52,6 +52,7 @@ Thông tin thương hiệu chỉ lưu **một lần**. Đổi khuyến mãi thì
 
 - `brand_id`, `category_id` là **khoá ngoại**: DB từ chối nếu trỏ tới thương hiệu/danh mục không tồn tại.
 - Tiền là **số nguyên VND**, không dùng số thực (số thực tính tiền bị sai lệch kiểu 0.1 + 0.2 ≠ 0.3).
+- `image_url` (thêm ở migration `1765800000005_product-images.sql`): đường dẫn ảnh, ví dụ `/images/products/son-kem-li.jpg`. DB chỉ lưu đường dẫn, file ảnh nằm ở frontend (`frontend/public/images/products/`). Sau này có thể chuyển ảnh sang CDN hoặc object storage, chỉ cần đổi giá trị thành `https://...`, không phải sửa code. Để `NULL` thì web hiện emoji.
 
 ### orders và order_items – đơn hàng
 
@@ -84,6 +85,7 @@ Thông tin thương hiệu chỉ lưu **một lần**. Đổi khuyến mãi thì
 | SĐT `12345` | `phone ~ '^0[0-9]{9}$'` |
 | Sản phẩm thuộc danh mục 999 không tồn tại | khoá ngoại |
 | Xoá thương hiệu còn sản phẩm | `ON DELETE RESTRICT` |
+| Ảnh `javascript:...` hoặc `http://...` | `image_url ~ '^(/|https://)'` |
 
 Ý nghĩa vận hành: dù code ứng dụng có lỗi, dữ liệu trong DB vẫn đúng.
 

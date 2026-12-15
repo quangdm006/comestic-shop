@@ -1,3 +1,4 @@
+import { ProductImage } from './ProductImage.tsx';
 import type { Product } from '../api.ts';
 import { discountPct, isFastShip, isNew, money, soldText, stars, thumbBg } from '../format.ts';
 import { useStore } from '../store.tsx';
@@ -12,7 +13,7 @@ export function ProductCard({ p, flash = false }: { p: Product; flash?: boolean 
   return (
     <div className="card">
       <div className="thumb" style={{ background: thumbBg(p.id) }} onClick={() => openQuickView(p.id)}>
-        {p.emoji}
+        <ProductImage src={p.imageUrl} emoji={p.emoji} alt={p.name} />
         {pct > 0 && <span className="card__badge">-{pct}%</span>}
         {outOfStock ? <span className="card__tag">Hết hàng</span>
           : isFastShip(p) ? <span className="card__tag">Giao 2h</span>

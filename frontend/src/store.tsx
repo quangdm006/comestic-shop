@@ -6,7 +6,7 @@ import type { Product } from './api.ts';
 // Giỏ hàng lưu ở trình duyệt (localStorage), giống giao diện gốc.
 // Lưu kèm tên, giá, emoji để hiển thị ngay không cần gọi API.
 // Giá ở đây chỉ để xem trước: khi đặt hàng, backend tính lại giá từ DB.
-export type CartItem = { id: number; name: string; emoji: string | null; price: number; brand: string; qty: number };
+export type CartItem = { id: number; name: string; emoji: string | null; imageUrl?: string | null; price: number; brand: string; qty: number };
 
 const CART_KEY = 'glowie_cart_v2';
 
@@ -59,7 +59,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setCart(prev => {
       const found = prev.find(i => i.id === p.id);
       if (found) return prev.map(i => (i.id === p.id ? { ...i, qty: i.qty + qty, price: p.price } : i));
-      return [...prev, { id: p.id, name: p.name, emoji: p.emoji, price: p.price, brand: p.brand.name, qty }];
+      return [...prev, { id: p.id, name: p.name, emoji: p.emoji, imageUrl: p.imageUrl, price: p.price, brand: p.brand.name, qty }];
     });
     setBump(b => b + 1);
     toast('✓ Đã thêm vào giỏ hàng');

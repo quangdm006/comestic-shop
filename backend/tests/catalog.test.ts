@@ -98,3 +98,18 @@ describe('sản phẩm', () => {
     await request(app).get('/api/products/abc').expect(400);
   });
 });
+
+describe('ảnh sản phẩm', () => {
+  test('seed điền imageUrl cho mọi sản phẩm', async () => {
+    const res = await request(app).get('/api/products?limit=50').expect(200);
+    for (const p of res.body.items) assert.match(p.imageUrl, /^\/images\/products\/[a-z0-9-]+\.jpg$/);
+  });
+  test('DB từ chối đường dẫn ảnh không an toàn', async () => {
+    for (const bad of ['javascript:alert(1)', 'http://example.com/a.jpg']) {
+      await assert.rejects(
+        pool.query('UPDATE products SET image_url = $1 WHERE id = 1', [bad]),
+        /products_image_url_check/,
+      );
+    }
+  });
+});
