@@ -17,6 +17,7 @@ cd comestic-shop
 | `jobs/migrate.yaml` | Job tạo/cập nhật bảng |
 | `jobs/seed.yaml` | Job nạp dữ liệu mẫu |
 | `cd/rbac.yaml` | Quyền tối thiểu cho CD (ServiceAccount `cd-deployer`), xem mục CD |
+| `monitoring/` | Prometheus + Grafana (namespace `monitoring`), xem mục Giám sát |
 
 Secret `glowie-db` (mật khẩu DB) **không nằm trong Git**: tạo bằng lệnh ở bước 2.
 
@@ -193,6 +194,61 @@ mở pull request sửa workflow để chạy code trên chính máy master.
 - CD hỏng ở bước deploy/smoke test: tự `rollout undo` về bản trước.
 - Gỡ runner: `cd /home/gh-runner/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh uninstall`,
   rồi xoá runner trên GitHub.
+
+## Giám sát: Prometheus + Grafana
+
+```
+Prometheus ──(mỗi 15s đọc /metrics)──> 2 pod backend (namespace glowie)
+    ▲
+Grafana (NodePort 30300) ──(truy vấn PromQL)──┘
+```
+
+- **Prometheus** tự tìm các pod backend qua API của Kubernetes (chỉ có quyền *đọc danh sách pod*
+  trong namespace `glowie`), giữ dữ liệu 7 ngày (tối đa 4GB) trên PVC 5Gi. Không mở ra ngoài cụm.
+- **Grafana** có sẵn nguồn dữ liệu Prometheus và dashboard **GLOWIE – Backend**:
+  số pod đang chạy, request/giây, tỉ lệ lỗi 5xx, độ trễ p95 theo route, pool kết nối DB,
+  RAM/CPU mỗi pod, event loop lag.
+- Nằm ở namespace riêng `monitoring`. CD **không** đụng tới phần này: sửa xong thì apply tay.
+
+### Cài đặt (một lần)
+
+```bash
+kubectl apply -f k8s/monitoring/00-namespace.yaml
+# Mật khẩu admin Grafana: sinh ngẫu nhiên, chỉ nằm trong Secret, không vào Git.
+kubectl -n monitoring create secret generic grafana-admin \
+  --from-literal=admin-user=admin --from-literal=admin-password="$(openssl rand -base64 18)"
+kubectl apply -f k8s/monitoring/
+kubectl -n monitoring get pods          # prometheus và grafana: Running
+```
+
+Mở firewall GCP cho cổng **30300** (giống cổng 30080 của web), chỉ cho IP của bạn, rồi vào
+`http://<IP worker>:30300`, đăng nhập `admin` với mật khẩu lấy bằng:
+
+```bash
+kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
+```
+
+### Xem Prometheus
+
+Prometheus không mở ra ngoài. Mở tạm qua port-forward trên master, rồi dùng tunnel SSH từ máy bạn:
+
+```bash
+kubectl -n monitoring port-forward svc/prometheus 9090:9090
+# Máy bạn: ssh -L 9090:127.0.0.1:9090 quang@<IP master>  -> mở http://localhost:9090
+```
+
+Status → Targets phải thấy 2 dòng `glowie-backend` trạng thái **UP**.
+
+### Vận hành
+
+- **Sửa `prometheus.yml`**: apply lại rồi `kubectl -n monitoring rollout restart deploy/prometheus`
+  (Prometheus không tự đọc lại config). Pod khởi động lại mất vài giây dữ liệu, không mất dữ liệu cũ.
+- **Sửa dashboard trên giao diện**: chỉ giữ tới khi pod Grafana khởi động lại. Muốn giữ lâu dài:
+  Export JSON rồi chép vào ConfigMap `grafana-dashboards` trong `30-grafana.yaml`.
+- **Disk**: PVC dùng local-path, tức là thư mục trên node đang chạy pod. Node đó hỏng thì mất lịch sử
+  metrics (chấp nhận được với dữ liệu giám sát, khác với DB).
+- **Đổi mật khẩu Grafana**: đổi trong Secret không có tác dụng sau lần chạy đầu (Grafana đã lưu
+  vào DB của nó). Đổi trên giao diện, hoặc `kubectl -n monitoring exec deploy/grafana -- grafana cli admin reset-admin-password <mới>`.
 
 ## Cập nhật phiên bản thủ công (khi không dùng CD)
 
