@@ -59,34 +59,39 @@ export function OrderLookup() {
         {error && <div className="alert"><b>{error}</b></div>}
       </form>
 
-      {order && (
-        <section className="section order">
-          <div className="section__head">
-            <h2>Đơn hàng #{order.id}</h2>
-            <span className={`status status--${order.status}`}>{STATUS_LABEL[order.status]}</span>
-          </div>
-          <div className="order__meta">
-            <div><span>Người nhận</span><b>{order.customerName}</b></div>
-            <div><span>Điện thoại</span><b>{order.phone}</b></div>
-            <div><span>Địa chỉ</span><b>{order.address}</b></div>
-            <div><span>Ngày đặt</span><b>{formatDate(order.createdAt)}</b></div>
-          </div>
-          <table className="order__items">
-            <thead><tr><th>Sản phẩm</th><th>Đơn giá</th><th>SL</th><th>Thành tiền</th></tr></thead>
-            <tbody>
-              {order.items.map(i => (
-                <tr key={i.productId}>
-                  <td className="order__product"><span className="order__thumb"><ProductImage src={i.imageUrl} emoji={i.emoji} alt={i.name} /></span>{i.name}</td>
-                  <td>{money(i.unitPrice)}</td>
-                  <td>{i.quantity}</td>
-                  <td>{money(i.unitPrice * i.quantity)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot><tr><td colSpan={3}>Tổng cộng</td><td><b>{money(order.total)}</b></td></tr></tfoot>
-          </table>
-        </section>
-      )}
+      {order && <OrderDetail order={order} />}
     </div>
+  );
+}
+
+// Chi tiết một đơn: dùng ở trang tra cứu và trang "Đơn hàng của tôi".
+export function OrderDetail({ order }: { order: Order }) {
+  return (
+    <section className="section order">
+      <div className="section__head">
+        <h2>Đơn hàng #{order.id}</h2>
+        <span className={`status status--${order.status}`}>{STATUS_LABEL[order.status]}</span>
+      </div>
+      <div className="order__meta">
+        <div><span>Người nhận</span><b>{order.customerName}</b></div>
+        <div><span>Điện thoại</span><b>{order.phone}</b></div>
+        <div><span>Địa chỉ</span><b>{order.address}</b></div>
+        <div><span>Ngày đặt</span><b>{formatDate(order.createdAt)}</b></div>
+      </div>
+      <table className="order__items">
+        <thead><tr><th>Sản phẩm</th><th>Đơn giá</th><th>SL</th><th>Thành tiền</th></tr></thead>
+        <tbody>
+          {order.items.map(i => (
+            <tr key={i.productId}>
+              <td className="order__product"><span className="order__thumb"><ProductImage src={i.imageUrl} emoji={i.emoji} alt={i.name} /></span>{i.name}</td>
+              <td>{money(i.unitPrice)}</td>
+              <td>{i.quantity}</td>
+              <td>{money(i.unitPrice * i.quantity)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot><tr><td colSpan={3}>Tổng cộng</td><td><b>{money(order.total)}</b></td></tr></tfoot>
+      </table>
+    </section>
   );
 }

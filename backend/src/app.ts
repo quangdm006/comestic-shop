@@ -7,6 +7,7 @@ import { errorHandler, notFound } from './errors.ts';
 import { log } from './logger.ts';
 import { createMetrics, routeOf } from './metrics.ts';
 import { adminRouter } from './routes/admin.ts';
+import { authRouter } from './routes/auth.ts';
 import { catalogRouter } from './routes/catalog.ts';
 import { ordersRouter } from './routes/orders.ts';
 
@@ -67,6 +68,7 @@ export function createApp(
 
   app.use(catalogRouter(pool));
   app.use(ordersRouter(pool));
+  app.use(authRouter(pool));
   // API quản trị: tắt khi ADMIN_TOKEN trống, xem adminAuth.ts.
   app.use(adminRouter(pool, adminToken));
 

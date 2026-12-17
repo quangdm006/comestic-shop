@@ -106,4 +106,17 @@ export const api = {
   product: (id: number) => request<Product>(`/products/${id}`),
   createOrder: (input: OrderInput) => request<Order>('/orders', { method: 'POST', body: JSON.stringify(input) }),
   order: (id: number, phone: string) => request<Order>(`/orders/${id}${toQuery({ phone })}`),
+
+  // Tài khoản. Phiên nằm trong cookie httpOnly do backend đặt: trình duyệt tự gửi kèm
+  // (cùng tên miền), JavaScript không đọc được và không cần tự lưu token.
+  me: () => request<{ user: User | null }>('/auth/me'),
+  register: (input: { fullName: string; phone: string; password: string }) =>
+    request<{ user: User }>('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
+  login: (input: { phone: string; password: string }) =>
+    request<{ user: User }>('/auth/login', { method: 'POST', body: JSON.stringify(input) }),
+  logout: () => fetch('/api/auth/logout', { method: 'POST' }).then(() => undefined),
+  myOrders: (page = 1) => request<MyOrdersPage>(`/me/orders${toQuery({ page })}`),
 };
+
+export type User = { id: number; phone: string; fullName: string };
+export type MyOrdersPage = { items: Order[]; page: number; limit: number; total: number; totalPages: number };

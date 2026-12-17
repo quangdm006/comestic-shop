@@ -48,6 +48,8 @@ npm run dev               # http://localhost:3000, tự khởi động lại khi
 | `DB_STATEMENT_TIMEOUT_MS` | `5000` | Câu SQL chạy quá thời gian này bị huỷ |
 | `SHUTDOWN_TIMEOUT_MS` | `10000` | Thời gian tối đa để tắt an toàn sau SIGTERM |
 | `ADMIN_TOKEN` | (trống) | Mã vào API quản trị. Là secret. Trống = tắt API quản trị (404). Đặt thì ≥ 16 ký tự |
+| `SESSION_TTL_DAYS` | `30` | Phiên đăng nhập của khách hết hạn sau bao nhiêu ngày |
+| `COOKIE_SECURE` | `false` | `true` = cookie đăng nhập chỉ gửi qua HTTPS. Bật khi đã có HTTPS (Ingress + TLS) |
 
 Thiếu `DATABASE_URL` hoặc giá trị sai kiểu: server dừng ngay và in lỗi JSON
 (`"msg":"cấu hình không hợp lệ"`). Trên K8s pod sẽ CrashLoopBackOff, xem `kubectl logs` là biết.
@@ -63,6 +65,11 @@ Thiếu `DATABASE_URL` hoặc giá trị sai kiểu: server dừng ngay và in l
 | GET | `/api/products/:id` | Chi tiết sản phẩm |
 | POST | `/api/orders` | Đặt hàng |
 | GET | `/api/orders/:id?phone=` | Tra cứu đơn (phải đúng SĐT) |
+| POST | `/api/auth/register` | Đăng ký `{fullName, phone, password}`, đăng nhập luôn. SĐT đã có: 409 |
+| POST | `/api/auth/login` | Đăng nhập `{phone, password}`. Sai: 401 |
+| POST | `/api/auth/logout` | Đăng xuất (xoá phiên trong DB) |
+| GET | `/api/auth/me` | Ai đang đăng nhập; chưa đăng nhập trả `{"user": null}` |
+| GET | `/api/me/orders?page=` | Đơn hàng của tài khoản đang đăng nhập. Chưa đăng nhập: 401 |
 | GET | `/healthz` | Liveness: tiến trình còn sống |
 | GET | `/readyz` | Readiness: kết nối được DB, chưa trong quá trình tắt |
 | GET | `/metrics` | Metrics Prometheus |
@@ -119,6 +126,15 @@ curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:3000/api/admin/sum
 
 ## Ghi chú vận hành
 
+- **Tài khoản khách hàng**: mật khẩu băm bằng scrypt (có sẵn trong Node), không lưu mật khẩu thô.
+  Phiên đăng nhập là cookie httpOnly `glowie_session`; DB (bảng `sessions`) chỉ lưu bản băm SHA-256.
+  Phiên nằm trong DB nên backend vẫn stateless: rolling update hay đổi pod không làm khách bị đăng xuất.
+  Đặt hàng khi đã đăng nhập thì đơn có `user_id`; khách vãng lai vẫn đặt được (`user_id` NULL).
+  Mỗi lần đăng nhập tốn khoảng 16 MB RAM và vài chục ms CPU để băm mật khẩu, nên đăng nhập dồn dập
+  làm tăng CPU pod backend.
+- **Chưa có giới hạn số lần đăng nhập sai** (chống dò mật khẩu). Khi có Ingress, nên đặt rate limit
+  cho `/api/auth/login` và `/api/auth/register` ở đó.
+- **Log tài khoản** chỉ ghi `userId`, không ghi SĐT, tên, mật khẩu.
 - **Mã quản trị không lưu phiên ở server**: mỗi request tự mang mã, nên backend vẫn stateless,
   pod nào nhận request cũng kiểm tra được. Đổi mã = đổi `ADMIN_TOKEN` rồi restart pod;
   trang admin đang mở sẽ tự về màn hình đăng nhập (401).

@@ -1,6 +1,7 @@
 // API đơn hàng: đặt hàng (có transaction) và tra cứu đơn.
 import { Router } from 'express';
 import { z } from 'zod';
+import { currentUser } from '../auth.ts';
 import type { Pool } from '../db.ts';
 import { HttpError } from '../errors.ts';
 
@@ -31,6 +32,11 @@ export function ordersRouter(pool: Pool) {
     for (const it of body.items) wanted.set(it.productId, (wanted.get(it.productId) ?? 0) + it.quantity);
     const ids = [...wanted.keys()];
 
+    // Đã đăng nhập thì gắn đơn vào tài khoản (xem ở "Đơn hàng của tôi"); khách vãng lai: NULL.
+    // Tên/SĐT/địa chỉ vẫn lấy từ form, vì khách có thể đặt giao cho người khác.
+    // Tra phiên TRƯỚC khi mở transaction, để không giữ khoá sản phẩm lâu hơn cần thiết.
+    const user = await currentUser(pool, req);
+
     // Transaction phải chạy trên MỘT kết nối, nên mượn riêng 1 kết nối từ pool.
     const client = await pool.connect();
     try {
@@ -60,10 +66,10 @@ export function ordersRouter(pool: Pool) {
       const total = products.reduce((sum, p) => sum + p.price * wanted.get(p.id)!, 0);
 
       const { rows: [order] } = await client.query(
-        `INSERT INTO orders (customer_name, phone, address, total)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO orders (customer_name, phone, address, total, user_id)
+         VALUES ($1, $2, $3, $4, $5)
          RETURNING id, total, status, created_at AS "createdAt"`,
-        [body.customerName, body.phone, body.address, total],
+        [body.customerName, body.phone, body.address, total, user?.id ?? null],
       );
 
       // Ghi tất cả dòng hàng bằng một câu lệnh: unnest biến các mảng thành nhiều dòng.

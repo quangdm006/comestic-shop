@@ -1,7 +1,9 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Route, Routes } from 'react-router';
+import { AuthProvider } from './auth.tsx';
 import { Layout } from './components/Layout.tsx';
+import { Login, MyOrders, Register } from './pages/Account.tsx';
 import { Checkout } from './pages/Checkout.tsx';
 import { Home } from './pages/Home.tsx';
 import { OrderLookup } from './pages/OrderLookup.tsx';
@@ -30,11 +32,14 @@ createRoot(document.getElementById('root')!).render(
       <StoreProvider>
         <Routes>
           <Route path="admin/*" element={<Suspense fallback={null}><AdminApp /></Suspense>} />
-          <Route element={<Layout />}>
+          <Route element={<AuthProvider><Layout /></AuthProvider>}>
             <Route index element={<Home />} />
             <Route path="products" element={<Products />} />
             <Route path="checkout" element={<Checkout />} />
             <Route path="orders/lookup" element={<OrderLookup />} />
+            <Route path="login" element={<Login />} />
+            <Route path="register" element={<Register />} />
+            <Route path="account/orders" element={<MyOrders />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
