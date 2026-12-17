@@ -1,0 +1,104 @@
+# Run the whole shop locally: PostgreSQL + migrate + seed + backend + frontend.
+#
+#   cp .env.example .env        # then set POSTGRES_PASSWORD
+#   docker compose up -d --build
+#   open http://localhost:8080
+#
+# Startup order (enforced by depends_on):
+#   db (healthy) -> migrate (exits 0) -> seed (exits 0) -> backend (healthy) -> frontend
+#
+# migrate, seed and backend use the same backend image and the same
+# environment. Only "command" differs. If you change an env var, change
+# it in all three services.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-glowie}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-glowie}
+    volumes:
+      # Named volume: data survives "docker compose down".
+      # Only "docker compose down -v" deletes it.
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # pg_isready = "is postgres accepting connections?"
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    # No "ports:": the DB is reachable only from other containers.
+    # For a SQL shell: docker compose exec db psql -U glowie glowie
+
+  # One-shot job: create/update tables, then exit. Same idea as a K8s Job.
+  migrate:
+    build: ./backend
+    image: glowie-backend:local
+    environment:
+      # Built from .env values. "db" is the service name of postgres:
+      # Compose's internal DNS resolves it to the postgres container.
+      DATABASE_URL: postgres://${POSTGRES_USER:-glowie}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-glowie}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Replaces the Dockerfile's CMD: run migrations instead of the server.
+    command: ["npm", "run", "migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # One-shot job: load sample data. Safe to run again (no duplicates).
+  seed:
+    build: ./backend
+    image: glowie-backend:local
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-glowie}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-glowie}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    command: ["npm", "run", "seed:prod"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  backend:
+    build: ./backend
+    image: glowie-backend:local
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-glowie}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-glowie}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+    # No "command": uses the Dockerfile's CMD (start the server).
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      # /readyz checks the DB too, same endpoint the K8s readinessProbe will use.
+      # busybox wget is included in the alpine image.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Give graceful shutdown time to finish (app's SHUTDOWN_TIMEOUT_MS = 10s)
+    # before Docker sends SIGKILL.
+    stop_grace_period: 15s
+    restart: unless-stopped
+    # Only on localhost, for checking /metrics and /healthz from your machine.
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
+
+  frontend:
+    build: ./frontend
+    image: glowie-frontend:local
+    environment:
+      BACKEND_URL: http://backend:3000
+    depends_on:
+      # nginx exits at startup if it cannot resolve "backend", so wait for it.
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-8080}:8080"
+
+volumes:
+  pgdata:
