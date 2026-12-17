@@ -1,0 +1,6 @@
+# Monitoring lives in its own namespace: deleting or breaking it never touches
+# the shop (namespace glowie), and the CD ServiceAccount cannot change it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
