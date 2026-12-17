@@ -51,12 +51,24 @@ kubectl apply -f k8s/00-namespace.yaml
 PGPASS=$(openssl rand -hex 16)
 kubectl -n glowie create secret generic glowie-db \
   --from-literal=POSTGRES_PASSWORD="$PGPASS" \
-  --from-literal=DATABASE_URL="postgres://glowie:${PGPASS}@postgres:5432/glowie"
+  --from-literal=DATABASE_URL="postgres://glowie:${PGPASS}@postgres:5432/glowie" \
+  --from-literal=ADMIN_TOKEN="$(openssl rand -hex 24)"
 unset PGPASS
 ```
 
 Postgres chỉ đọc `POSTGRES_PASSWORD` ở **lần khởi tạo đầu tiên** (ổ còn trống).
 Tạo lại Secret với mật khẩu khác sau đó thì backend sẽ báo sai mật khẩu.
+
+`ADMIN_TOKEN` là mã vào trang quản trị `/admin`. Secret tạo trước khi có trang admin
+thì **thêm** key này (không tạo lại Secret, để giữ mật khẩu DB):
+
+```bash
+kubectl -n glowie patch secret glowie-db --type merge \
+  -p "{\"stringData\":{\"ADMIN_TOKEN\":\"$(openssl rand -hex 24)\"}}"
+kubectl -n glowie rollout restart deployment backend   # pod chỉ đọc env lúc khởi động
+```
+
+Không có key `ADMIN_TOKEN` thì backend vẫn chạy, chỉ có API quản trị bị tắt (404).
 
 ## 3. Postgres, rồi migrate và seed
 
@@ -90,13 +102,28 @@ gcloud compute firewall-rules create k8s-allow-nodeport-home \
 
 Rồi mở `http://<IP public của một worker bất kỳ>:30080`.
 
+## 6. Trang quản trị
+
+Mở `http://<IP worker>:30080/admin` và nhập mã quản trị. Lấy mã (trên master):
+
+```bash
+kubectl -n glowie get secret glowie-db -o jsonpath='{.data.ADMIN_TOKEN}' | base64 -d; echo
+```
+
+Đổi mã: chạy lại lệnh `patch` ở bước 2 rồi `rollout restart`. Ai đang mở trang admin
+sẽ tự bị đưa về màn hình đăng nhập.
+
+Lưu ý: NodePort đang là HTTP, mã quản trị đi qua mạng **không mã hoá**. Chỉ mở firewall
+cổng 30080 cho IP của bạn; cần HTTPS (Ingress + cert-manager) trước khi mở cho mọi người.
+
 ## Cập nhật phiên bản mới
 
-CI đẩy image có tag là commit SHA. Đổi tag ở **4 chỗ** (backend, frontend, 2 job):
+CI đẩy image có tag là commit SHA trên main. Đổi tag ở **4 chỗ** (backend, frontend, 2 job).
+Chỉ deploy tag mà CI đã đẩy xong (xem tab Actions trên GitHub), không thì pod bị `ImagePullBackOff`.
 
 ```bash
 NEW=<commit SHA mới trên main>
-sed -i -E "s#(quangdm006/glowie-(backend|frontend)):[0-9a-f]{40}#\1:${NEW}#" \
+sed -i -E "s#(quangdm006/glowie-(backend|frontend)):[^[:space:]]+#\1:${NEW}#" \
   k8s/30-backend.yaml k8s/40-frontend.yaml k8s/jobs/*.yaml
 
 kubectl -n glowie delete job migrate seed --ignore-not-found
