@@ -1,0 +1,133 @@
+# CI: runs on every pull request to main and on every push to main.
+#
+#   backend  ─┐
+#             ├─► docker (build both images, no push yet)
+#   frontend ─┘
+#
+# backend and frontend run in parallel. docker runs only if both pass,
+# so a broken test or a type error never produces an image.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# A new push to the same PR cancels the older, still-running CI run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: the workflow can only read the repo.
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "26"
+
+jobs:
+  backend:
+    name: Backend (typecheck, build, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    # A Postgres container that lives only during this job.
+    # Tests create the "glowie_test" database and run migrations themselves.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_password
+        ports:
+          - 5432:5432
+        # Wait until postgres accepts connections before the steps start.
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      # Throwaway password, only valid inside this CI container: not a secret.
+      TEST_DATABASE_URL: postgres://postgres:ci_password@localhost:5432/glowie_test
+      DATABASE_URL: postgres://postgres:ci_password@localhost:5432/glowie_test
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          # Cache ~/.npm between runs, keyed on the lock file.
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+
+  frontend:
+    name: Frontend (lint, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      # "build" = tsc -b (type check) + vite build
+      - run: npm run build
+
+  docker:
+    name: Docker image (${{ matrix.app }})
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    # Same steps run twice, once per app, in parallel.
+    strategy:
+      matrix:
+        app: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v5
+
+      # Buildx = Docker's builder with layer cache support.
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.app }}
+          # Tag = git commit SHA: every image points to the exact code it came from.
+          tags: glowie-${{ matrix.app }}:${{ github.sha }}
+          push: false
+          # Reuse layers from earlier runs (GitHub Actions cache):
+          # if package-lock.json did not change, "npm ci" is skipped.
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,scope=${{ matrix.app }},mode=max
+
+      # TODO (when Harbor is ready): log in and push on main only.
+      # 1. Add repo secrets HARBOR_USERNAME, HARBOR_PASSWORD
+      #    (Settings > Secrets and variables > Actions).
+      # 2. Add a login step before "Build image":
+      #      - if: github.event_name == 'push'
+      #        uses: docker/login-action@v3
+      #        with:
+      #          registry: harbor.example.com
+      #          username: ${{ secrets.HARBOR_USERNAME }}
+      #          password: ${{ secrets.HARBOR_PASSWORD }}
+      # 3. In "Build image" change:
+      #      tags: harbor.example.com/glowie/${{ matrix.app }}:${{ github.sha }}
+      #      push: ${{ github.event_name == 'push' }}
