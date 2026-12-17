@@ -47,6 +47,7 @@ npm run dev               # http://localhost:3000, tự khởi động lại khi
 | `DB_IDLE_TIMEOUT_MS` | `30000` | Kết nối rảnh bao lâu thì đóng |
 | `DB_STATEMENT_TIMEOUT_MS` | `5000` | Câu SQL chạy quá thời gian này bị huỷ |
 | `SHUTDOWN_TIMEOUT_MS` | `10000` | Thời gian tối đa để tắt an toàn sau SIGTERM |
+| `ADMIN_TOKEN` | (trống) | Mã vào API quản trị. Là secret. Trống = tắt API quản trị (404). Đặt thì ≥ 16 ký tự |
 
 Thiếu `DATABASE_URL` hoặc giá trị sai kiểu: server dừng ngay và in lỗi JSON
 (`"msg":"cấu hình không hợp lệ"`). Trên K8s pod sẽ CrashLoopBackOff, xem `kubectl logs` là biết.
@@ -88,7 +89,40 @@ POST /api/orders
 | Dữ liệu sai (kèm lỗi từng trường) / sản phẩm không tồn tại | 400 |
 | Không đủ hàng (kèm tên, số yêu cầu, số còn) | 409 |
 
+## API quản trị
+
+Mọi đường dẫn `/api/admin/*` cần header `Authorization: Bearer <ADMIN_TOKEN>`.
+Thiếu hoặc sai mã: 401. `ADMIN_TOKEN` trống: 404 (API quản trị tắt hẳn).
+
+| Method | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/api/admin/me` | Kiểm tra mã (trang admin gọi khi đăng nhập) |
+| GET | `/api/admin/summary?lowStock=10` | Số đơn theo trạng thái, doanh thu đơn hoàn thành, sản phẩm sắp hết |
+| GET | `/api/admin/orders?status=&phone=&page=` | Danh sách đơn, lọc theo trạng thái / SĐT |
+| GET | `/api/admin/orders/:id` | Chi tiết đơn (kèm SĐT, địa chỉ, các dòng hàng) |
+| PATCH | `/api/admin/orders/:id/status` | Đổi trạng thái, body `{"status":"confirmed"}` |
+| GET | `/api/admin/products?q=&page=` | Danh sách sản phẩm kèm tồn kho |
+| PATCH | `/api/admin/products/:id` | Sửa `price`, `oldPrice` (null = bỏ), `stock` (kèm `expectedStock`), `isFlashSale` |
+
+Vòng đời đơn: `pending → confirmed → shipping → completed`; từ 3 trạng thái đầu có thể
+`cancelled`. Không nhảy cóc, không quay lui (409). Huỷ đơn hoàn lại tồn kho và giảm số
+đã bán trong cùng một transaction; 2 admin huỷ cùng lúc thì chỉ hoàn kho một lần.
+
+Sửa tồn kho phải gửi `expectedStock` (tồn kho admin thấy trên màn hình). Nếu khách vừa
+mua làm tồn kho thay đổi, server trả 409 thay vì ghi đè.
+
+Ví dụ:
+
+```bash
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:3000/api/admin/summary
+```
+
 ## Ghi chú vận hành
+
+- **Mã quản trị không lưu phiên ở server**: mỗi request tự mang mã, nên backend vẫn stateless,
+  pod nào nhận request cũng kiểm tra được. Đổi mã = đổi `ADMIN_TOKEN` rồi restart pod;
+  trang admin đang mở sẽ tự về màn hình đăng nhập (401).
+- **Log thao tác quản trị** chỉ ghi mã đơn / mã sản phẩm và trạng thái, không ghi SĐT, địa chỉ.
 
 - **Liveness không kiểm tra DB**: DB chết thì restart pod API cũng vô ích.
   Readiness mới kiểm tra DB: lỗi thì K8s ngừng gửi traffic vào pod, không restart.

@@ -21,6 +21,11 @@ const schema = z.object({
   // Thời gian tối đa để tắt an toàn sau SIGTERM. Nên nhỏ hơn
   // terminationGracePeriodSeconds của pod (mặc định 30 giây).
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+  // Mã bí mật để vào trang quản trị (/api/admin). Là secret, giống DATABASE_URL.
+  // Để trống (mặc định) = TẮT hẳn API quản trị. Nếu đặt thì ít nhất 16 ký tự,
+  // để không đoán mò được. Tạo ngẫu nhiên: openssl rand -hex 24
+  ADMIN_TOKEN: z.string().trim().default('')
+    .refine(v => v === '' || v.length >= 16, 'ADMIN_TOKEN phải để trống hoặc dài ít nhất 16 ký tự'),
 });
 
 const parsed = schema.safeParse(process.env);

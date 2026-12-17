@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict';
+import { after, before, beforeEach, describe, test } from 'node:test';
+import request from 'supertest';
+import type { Express } from 'express';
+import type pg from 'pg';
+import { createApp } from '../src/app.ts';
+import { resetOrders, setupTestDb, validOrder } from './helpers.ts';
+
+const TOKEN = 'test-admin-token-1234567890';
+const auth = { Authorization: `Bearer ${TOKEN}` };
+
+let app: Express;
+let pool: pg.Pool;
+
+before(async () => ({ app, pool } = await setupTestDb({ adminToken: TOKEN })));
+after(async () => pool.end());
+
+const product = async (id: number) =>
+  (await pool.query('SELECT price, old_price, stock, sold, is_flash_sale FROM products WHERE id = $1', [id])).rows[0];
+const setProduct = (id: number, stock: number, sold: number) =>
+  pool.query('UPDATE products SET stock = $2, sold = $3 WHERE id = $1', [id, stock, sold]);
+
+// Đặt một đơn qua API công khai, trả về mã đơn.
+const placeOrder = async (items: { productId: number; quantity: number }[], phone = '0901234567') =>
+  (await request(app).post('/api/orders').send({ ...validOrder(items), phone }).expect(201)).body.id as number;
+
+const setStatus = (id: number, status: string) =>
+  request(app).patch(`/api/admin/orders/${id}/status`).set(auth).send({ status });
+
+beforeEach(async () => {
+  await resetOrders(pool);
+  await setProduct(1, 50, 100);
+  await setProduct(3, 50, 100);
+});
+
+describe('bảo vệ API quản trị', () => {
+  test('thiếu token: 401', async () => {
+    await request(app).get('/api/admin/summary').expect(401);
+  });
+  test('sai token: 401', async () => {
+    await request(app).get('/api/admin/summary').set('Authorization', 'Bearer sai-roi-sai-roi-sai-roi').expect(401);
+  });
+  test('đúng token: 200', async () => {
+    await request(app).get('/api/admin/me').set(auth).expect(200, { ok: true });
+  });
+  test('ADMIN_TOKEN trống: API quản trị tắt (404), kể cả khi gửi token', async () => {
+    const off = createApp(pool, undefined, { adminToken: '' });
+    await request(off).get('/api/admin/summary').set('Authorization', 'Bearer ').expect(404);
+    await request(off).get('/api/admin/summary').set(auth).expect(404);
+  });
+});
+
+describe('đơn hàng', () => {
+  test('danh sách lọc theo trạng thái và SĐT', async () => {
+    const a = await placeOrder([{ productId: 1, quantity: 1 }], '0901111111');
+    await placeOrder([{ productId: 3, quantity: 2 }], '0902222222');
+    await setStatus(a, 'confirmed').expect(200);
+
+    const all = await request(app).get('/api/admin/orders').set(auth).expect(200);
+    assert.equal(all.body.total, 2);
+
+    const confirmed = await request(app).get('/api/admin/orders?status=confirmed').set(auth).expect(200);
+    assert.deepEqual(confirmed.body.items.map((o: { id: number }) => o.id), [a]);
+
+    const byPhone = await request(app).get('/api/admin/orders?phone=0902222222').set(auth).expect(200);
+    assert.equal(byPhone.body.total, 1);
+    assert.equal(byPhone.body.items[0].itemCount, 2);
+
+    await request(app).get('/api/admin/orders?status=shiping').set(auth).expect(400);
+  });
+
+  test('chi tiết đơn giữ unit_price lúc mua dù giá sản phẩm đổi sau đó', async () => {
+    const id = await placeOrder([{ productId: 1, quantity: 2 }]);
+    const oldPrice = (await product(1)).price;
+    await pool.query('UPDATE products SET price = price + 1000 WHERE id = 1');
+    try {
+      const res = await request(app).get(`/api/admin/orders/${id}`).set(auth).expect(200);
+      assert.equal(res.body.items[0].unitPrice, oldPrice);
+      assert.equal(res.body.total, oldPrice * 2);
+      assert.equal(res.body.phone, '0901234567');
+    } finally {
+      await pool.query('UPDATE products SET price = price - 1000 WHERE id = 1');
+    }
+  });
+
+  test('đi hết vòng đời pending -> confirmed -> shipping -> completed', async () => {
+    const id = await placeOrder([{ productId: 1, quantity: 1 }]);
+    for (const s of ['confirmed', 'shipping', 'completed']) {
+      const res = await setStatus(id, s).expect(200);
+      assert.equal(res.body.status, s);
+    }
+    // Đã hoàn thành thì không huỷ được nữa.
+    const res = await setStatus(id, 'cancelled').expect(409);
+    assert.deepEqual(res.body.details, { from: 'completed', allowed: [] });
+  });
+
+  test('không cho nhảy cóc hoặc quay lui trạng thái', async () => {
+    const id = await placeOrder([{ productId: 1, quantity: 1 }]);
+    await setStatus(id, 'shipping').expect(409);
+    await setStatus(id, 'confirmed').expect(200);
+    await setStatus(id, 'pending').expect(409);
+  });
+
+  test('huỷ đơn: hoàn tồn kho, giảm số đã bán', async () => {
+    const id = await placeOrder([{ productId: 1, quantity: 2 }, { productId: 3, quantity: 3 }]);
+    assert.equal((await product(1)).stock, 48);
+    await setStatus(id, 'confirmed').expect(200);
+
+    const res = await setStatus(id, 'cancelled').expect(200);
+    assert.equal(res.body.status, 'cancelled');
+    assert.equal((await product(1)).stock, 50);
+    assert.equal((await product(1)).sold, 100);
+    assert.equal((await product(3)).stock, 50);
+    assert.equal((await product(3)).sold, 100);
+  });
+
+  test('2 admin huỷ cùng lúc: chỉ hoàn kho 1 lần', async () => {
+    const id = await placeOrder([{ productId: 1, quantity: 5 }]);
+    const results = await Promise.all([setStatus(id, 'cancelled'), setStatus(id, 'cancelled')]);
+    assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+    assert.equal((await product(1)).stock, 50);
+  });
+
+  test('đơn không tồn tại: 404', async () => {
+    await setStatus(999999, 'confirmed').expect(404);
+    await request(app).get('/api/admin/orders/999999').set(auth).expect(404);
+  });
+});
+
+describe('sản phẩm', () => {
+  test('danh sách có tìm kiếm', async () => {
+    const res = await request(app).get('/api/admin/products?q=son&limit=5').set(auth).expect(200);
+    assert.ok(res.body.total > 0);
+    assert.ok(res.body.items.length <= 5);
+    assert.ok('stock' in res.body.items[0] && 'brandName' in res.body.items[0]);
+  });
+
+  test('sửa giá, giá cũ, tồn kho, flash sale', async () => {
+    const before = await product(3);
+    try {
+      const res = await request(app).patch('/api/admin/products/3').set(auth)
+        .send({ price: 90000, oldPrice: 120000, stock: 70, expectedStock: 50, isFlashSale: true })
+        .expect(200);
+      assert.equal(res.body.price, 90000);
+      assert.equal(res.body.oldPrice, 120000);
+      assert.equal(res.body.stock, 70);
+      assert.equal(res.body.isFlashSale, true);
+
+      // oldPrice: null = bỏ giá gạch ngang; các trường khác giữ nguyên.
+      const res2 = await request(app).patch('/api/admin/products/3').set(auth).send({ oldPrice: null }).expect(200);
+      assert.equal(res2.body.oldPrice, null);
+      assert.equal(res2.body.price, 90000);
+    } finally {
+      await pool.query('UPDATE products SET price = $2, old_price = $3, is_flash_sale = $4 WHERE id = $1',
+        [3, before.price, before.old_price, before.is_flash_sale]);
+    }
+  });
+
+  test('vi phạm ràng buộc CHECK: 400 với thông báo dễ hiểu, không đổi gì', async () => {
+    const before = await product(1);
+    const res = await request(app).patch('/api/admin/products/1').set(auth)
+      .send({ price: 500000, oldPrice: 100000 }).expect(400);
+    assert.equal(res.body.error, 'Giá gốc phải lớn hơn hoặc bằng giá bán');
+    assert.deepEqual(await product(1), before);
+
+    await request(app).patch('/api/admin/products/1').set(auth).send({ price: -1 }).expect(400);
+    await request(app).patch('/api/admin/products/1').set(auth).send({ price: 1.5 }).expect(400);
+    await request(app).patch('/api/admin/products/1').set(auth).send({}).expect(400);
+    await request(app).patch('/api/admin/products/1').set(auth).send({ sold: 0 }).expect(400); // trường lạ
+  });
+
+  test('sửa tồn kho mà thiếu expectedStock: 400', async () => {
+    await request(app).patch('/api/admin/products/1').set(auth).send({ stock: 10 }).expect(400);
+  });
+
+  test('tồn kho vừa bị khách mua mất: 409, không ghi đè', async () => {
+    await placeOrder([{ productId: 1, quantity: 2 }]); // 50 -> 48
+    const res = await request(app).patch('/api/admin/products/1').set(auth)
+      .send({ stock: 60, expectedStock: 50 }).expect(409);
+    assert.equal(res.body.details.currentStock, 48);
+    assert.equal((await product(1)).stock, 48);
+  });
+
+  test('sản phẩm không tồn tại: 404', async () => {
+    await request(app).patch('/api/admin/products/999999').set(auth).send({ isFlashSale: true }).expect(404);
+  });
+});
+
+describe('tổng quan', () => {
+  test('đếm đơn theo trạng thái, doanh thu đơn hoàn thành, sản phẩm sắp hết', async () => {
+    const a = await placeOrder([{ productId: 1, quantity: 1 }]);
+    const b = await placeOrder([{ productId: 3, quantity: 1 }]);
+    await placeOrder([{ productId: 3, quantity: 1 }]);
+    for (const s of ['confirmed', 'shipping', 'completed']) await setStatus(a, s).expect(200);
+    await setStatus(b, 'cancelled').expect(200);
+    await setProduct(1, 2, 100);
+
+    const res = await request(app).get('/api/admin/summary?lowStock=5').set(auth).expect(200);
+    assert.deepEqual(res.body.ordersByStatus, { pending: 1, confirmed: 0, shipping: 0, completed: 1, cancelled: 1 });
+    assert.equal(res.body.totalOrders, 3);
+    assert.equal(res.body.revenueCompleted, 189000);
+    assert.ok(res.body.lowStockProducts.some((p: { id: number; stock: number }) => p.id === 1 && p.stock === 2));
+    assert.ok(res.body.lowStockProducts.every((p: { stock: number }) => p.stock <= 5));
+  });
+});
+
+describe('metrics và log', () => {
+  test('metrics ghi route quản trị theo mẫu, không theo id thật', async () => {
+    await request(app).get('/api/admin/orders/999999').set(auth);
+    const res = await request(app).get('/metrics').expect(200);
+    assert.match(res.text, /route="\/api\/admin\/orders\/:id",status="404"/);
+  });
+});

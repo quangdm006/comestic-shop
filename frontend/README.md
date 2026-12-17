@@ -54,6 +54,7 @@ npm run preview      # xem thử bản build ở máy
 | `/products`      | Danh sách sản phẩm: lọc danh mục, thương hiệu, khoảng giá, tìm kiếm, sắp xếp, phân trang. Bộ lọc nằm trên URL, ví dụ `/products?category=son-moi&sort=price_asc` |
 | `/checkout`      | Form giao hàng và giỏ hàng. Hết hàng (409) thì báo sản phẩm thiếu và có nút giảm số lượng về mức còn hàng |
 | `/orders/lookup` | Tra cứu đơn bằng mã đơn và số điện thoại |
+| `/admin`         | Quản trị: nhập `ADMIN_TOKEN` để vào. Tổng quan (đơn theo trạng thái, doanh thu, sắp hết hàng), `/admin/orders` (lọc, xem chi tiết, chuyển trạng thái, huỷ đơn hoàn kho), `/admin/products` (sửa giá, giá gốc, tồn kho, flash sale). Code tải riêng, khách mua hàng không tải phần này |
 
 ## Cấu trúc
 
@@ -67,5 +68,6 @@ src/
   content.ts            nội dung tĩnh: slide, tin tức, từ khoá
   components/           Header, Layout, ProductCard, Overlays (giỏ, menu, xem nhanh)
   pages/                Home, Products, Checkout, OrderLookup
-  styles/               base.css (bản gốc), pages.css (phần thêm)
+  admin/                trang quản trị /admin: AdminApp (đăng nhập + khung), Dashboard, Orders, Products
+  styles/               base.css (bản gốc), pages.css (phần thêm), admin.css (trang quản trị)
 ```
