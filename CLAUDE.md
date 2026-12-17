@@ -4,7 +4,7 @@
 - Giao diện gốc là web tĩnh: index.html, css/style.css, js/data.js, js/main.js.
 - Mục tiêu: chuyển thành React + TypeScript (frontend), Node.js + TypeScript (backend), PostgreSQL.
 - Claude viết phần code ứng dụng. Phần hạ tầng (Dockerfile, docker-compose,
-  Kubernetes, CI/CD, Harbor): Claude chỉ viết khi tôi yêu cầu, tôi review
+  Kubernetes, CI/CD, Docker Hub): Claude chỉ viết khi tôi yêu cầu, tôi review
   và hỏi lại những chỗ chưa hiểu.
 - Tôi làm DevOps, không xuất phát từ dev. Khi giải thích code hay SQL, dùng ngôn
   ngữ đơn giản, có ví dụ dữ liệu, và nói rõ điều đó ảnh hưởng gì khi vận hành.
