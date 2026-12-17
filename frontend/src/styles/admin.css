@@ -76,3 +76,26 @@ a.admin-stat:hover { box-shadow: var(--shadow); }
   .admin-search input { width: 160px; }
   .admin-stat--accent { grid-column: auto; }
 }
+
+/* Bộ lọc và thêm sản phẩm */
+.admin-head-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.admin-add { display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px; }
+.admin-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.admin-filters select, .admin-filters input[type=date] { font: inherit; padding: 7px 12px; border: 1px solid var(--border); border-radius: 20px; background: #fff; color: var(--text); outline: none; }
+.admin-filters select:focus, .admin-filters input:focus { border-color: var(--accent); }
+.admin-filters label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.admin-count { margin-left: auto; font-size: 13px; }
+.admin-notice { background: #f0fbf4; color: #2f855a; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
+.admin-new { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; background: #fffdfd; }
+.admin-new h3 { font-size: 16px; margin-bottom: 12px; }
+.admin-new__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; }
+.admin-new__wide { grid-column: 1 / -1; }
+.admin-new .field select { font: inherit; padding: 11px 14px; border: 1px solid var(--border); border-radius: 8px; background: #fff; outline: none; }
+.admin-new .field.invalid select { border-color: var(--accent-dark); }
+.admin-new__check { display: flex; align-items: center; gap: 8px; font-weight: 500; margin-bottom: 14px; }
+.admin-new__check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.admin-new__actions { display: flex; gap: 10px; }
+@media (max-width: 760px) {
+  .admin-new__grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-count { margin-left: 0; }
+}

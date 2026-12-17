@@ -211,3 +211,109 @@ describe('metrics và log', () => {
     assert.match(res.text, /route="\/api\/admin\/orders\/:id",status="404"/);
   });
 });
+
+describe('lọc sản phẩm', () => {
+  const ids = async (qs: string) => {
+    const res = await request(app).get(`/api/admin/products?limit=100&${qs}`).set(auth).expect(200);
+    return res.body.items as { id: number; stock: number; isFlashSale: boolean; brandName: string }[];
+  };
+
+  test('theo tồn kho: hết hàng, sắp hết (1..10), còn nhiều', async () => {
+    await setProduct(1, 0, 100);
+    await setProduct(3, 5, 100);
+    const out = await ids('stock=out');
+    assert.ok(out.some(p => p.id === 1) && out.every(p => p.stock === 0));
+    const low = await ids('stock=low');
+    assert.ok(low.some(p => p.id === 3) && low.every(p => p.stock >= 1 && p.stock <= 10));
+    assert.ok((await ids('stock=in')).every(p => p.stock > 10));
+  });
+
+  test('theo flash sale và thương hiệu', async () => {
+    const flash = await ids('flash=true');
+    assert.ok(flash.length > 0 && flash.every(p => p.isFlashSale));
+    assert.ok((await ids('flash=false')).every(p => !p.isFlashSale));
+    const brand2 = await ids('brand=2');
+    assert.ok(brand2.length > 0 && brand2.every(p => p.brandName === 'VELVET KISS'));
+  });
+
+  test('theo danh mục: gồm cả danh mục con, khớp với số đếm trong DB', async () => {
+    const got = await ids('category=son-moi');
+    const { rows: [{ n }] } = await pool.query(
+      `WITH RECURSIVE t AS (SELECT id FROM categories WHERE slug = 'son-moi'
+         UNION ALL SELECT c.id FROM categories c JOIN t ON c.parent_id = t.id)
+       SELECT count(*)::int AS n FROM products WHERE category_id IN (SELECT id FROM t)`);
+    assert.ok(n > 0);
+    assert.equal(got.length, n);
+  });
+
+  test('kết hợp nhiều bộ lọc, giá trị sai: 400', async () => {
+    assert.ok((await ids('flash=true&brand=2&q=son')).every(p => p.isFlashSale && p.brandName === 'VELVET KISS'));
+    await request(app).get('/api/admin/products?stock=abc').set(auth).expect(400);
+  });
+});
+
+describe('lọc đơn theo ngày (giờ Việt Nam)', () => {
+  test('ngày đặt tính theo giờ VN, lấy cả ngày đầu và cuối', async () => {
+    const a = await placeOrder([{ productId: 1, quantity: 1 }]);
+    const b = await placeOrder([{ productId: 3, quantity: 1 }]);
+    // 23:30 ngày 10/01 giờ VN = 16:30 UTC cùng ngày: vẫn là "ngày 10".
+    await pool.query(`UPDATE orders SET created_at = '2026-01-10 23:30+07' WHERE id = $1`, [a]);
+    // 00:10 ngày 11/01 giờ VN = 17:10 UTC ngày 10: theo giờ VN là "ngày 11".
+    await pool.query(`UPDATE orders SET created_at = '2026-01-11 00:10+07' WHERE id = $1`, [b]);
+
+    const list = async (qs: string) =>
+      (await request(app).get(`/api/admin/orders?${qs}`).set(auth).expect(200)).body.items.map((o: { id: number }) => o.id);
+    assert.deepEqual(await list('from=2026-01-10&to=2026-01-10'), [a]);
+    assert.deepEqual(await list('from=2026-01-11&to=2026-01-11'), [b]);
+    assert.deepEqual((await list('from=2026-01-10&to=2026-01-11')).sort(), [a, b].sort());
+    assert.deepEqual(await list('to=2026-01-09'), []);
+  });
+
+  test('ngày sai hoặc bắt đầu sau kết thúc: 400', async () => {
+    await request(app).get('/api/admin/orders?from=2026-13-40').set(auth).expect(400);
+    await request(app).get('/api/admin/orders?from=2026-02-01&to=2026-01-01').set(auth).expect(400);
+  });
+});
+
+describe('thêm sản phẩm', () => {
+  // Tên riêng cho mỗi lần chạy, xoá sau khi test xong: không để rác trong DB test.
+  const NAME = `TEST sản phẩm mới ${Date.now()}`;
+  const valid = { categoryId: 11, brandId: 2, name: NAME, emoji: '💄', price: 150000, oldPrice: 200000, stock: 30, isFlashSale: true };
+  after(async () => { await pool.query(`DELETE FROM products WHERE name LIKE 'TEST sản phẩm mới %'`); });
+
+  test('thành công: 201, sold = 0, khách xem được ngay', async () => {
+    const res = await request(app).post('/api/admin/products').set(auth).send(valid).expect(201);
+    assert.equal(res.body.name, NAME);
+    assert.equal(res.body.price, 150000);
+    assert.equal(res.body.oldPrice, 200000);
+    assert.equal(res.body.stock, 30);
+    assert.equal(res.body.sold, 0);
+    assert.equal(res.body.isFlashSale, true);
+    assert.equal(res.body.brandName, 'VELVET KISS');
+    const pub = await request(app).get(`/api/products/${res.body.id}`).expect(200);
+    assert.equal(pub.body.name, NAME);
+  });
+
+  test('trùng tên trong cùng thương hiệu: 409', async () => {
+    await request(app).post('/api/admin/products').set(auth).send({ ...valid, name: `${NAME} B` }).expect(201);
+    const res = await request(app).post('/api/admin/products').set(auth).send({ ...valid, name: `${NAME} B` }).expect(409);
+    assert.match(res.body.error, /cùng tên/);
+  });
+
+  test('dữ liệu sai: 400 kèm lý do', async () => {
+    const bad = async (patch: object) =>
+      (await request(app).post('/api/admin/products').set(auth).send({ ...valid, name: `${NAME} X`, ...patch }).expect(400)).body;
+    assert.match(JSON.stringify(await bad({ oldPrice: 100000 })), /Giá gốc/);
+    assert.match((await bad({ categoryId: 999999 })).error, /không tồn tại/);
+    assert.match((await bad({ brandId: 999999 })).error, /không tồn tại/);
+    assert.match(JSON.stringify(await bad({ imageUrl: 'http://x.com/a.jpg' })), /https/);
+    await bad({ price: 1.5 });
+    await bad({ stock: -1 });
+    await bad({ name: '   ' });
+    await bad({ sold: 999 }); // trường lạ (tự đặt số đã bán) bị từ chối
+  });
+
+  test('không có mã quản trị: 401', async () => {
+    await request(app).post('/api/admin/products').send(valid).expect(401);
+  });
+});

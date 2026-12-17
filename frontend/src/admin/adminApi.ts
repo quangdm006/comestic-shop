@@ -24,6 +24,16 @@ export type AdminOrder = {
 export type AdminProduct = {
   id: number; name: string; emoji: string | null; imageUrl: string | null; brandName: string;
   price: number; oldPrice: number | null; stock: number; sold: number; isFlashSale: boolean;
+  categoryName: string;
+};
+
+export type StockFilter = 'out' | 'low' | 'in';
+export type ProductFilter = { q?: string; category?: string; brand?: number; stock?: StockFilter; flash?: 'true' | 'false'; page?: number };
+export type OrderFilter = { status?: OrderStatus; phone?: string; from?: string; to?: string; page?: number };
+
+export type NewProduct = {
+  categoryId: number; brandId: number; name: string; emoji?: string; imageUrl?: string;
+  price: number; oldPrice: number | null; stock: number; isFlashSale: boolean;
 };
 
 export type Summary = {
@@ -36,6 +46,13 @@ export type Summary = {
 
 export type ProductPatch = {
   price?: number; oldPrice?: number | null; stock?: number; expectedStock?: number; isFlashSale?: boolean;
+};
+
+// Ô nhập số: chuỗi rỗng = null, còn lại phải là số nguyên không âm.
+export const parseInt0 = (s: string): number | null | 'invalid' => {
+  const t = s.trim().replace(/[.,\s]/g, '');
+  if (t === '') return null;
+  return /^\d+$/.test(t) ? Number(t) : 'invalid';
 };
 
 // Trạng thái kế tiếp hợp lệ, khớp với NEXT_STATUS ở backend (backend vẫn kiểm tra lại).
@@ -60,11 +77,13 @@ const qs = (p: Record<string, string | number | undefined>) => {
 export const adminApi = {
   check: (token: string) => call<{ ok: true }>('/me', undefined, token),
   summary: () => call<Summary>('/summary'),
-  orders: (f: { status?: OrderStatus; phone?: string; page?: number }) => call<Page<AdminOrderRow>>(`/orders${qs(f)}`),
+  orders: (f: OrderFilter) => call<Page<AdminOrderRow>>(`/orders${qs(f)}`),
   order: (id: number) => call<AdminOrder>(`/orders/${id}`),
   setStatus: (id: number, status: OrderStatus) =>
     call<AdminOrder>(`/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
-  products: (f: { q?: string; page?: number }) => call<Page<AdminProduct>>(`/products${qs(f)}`),
+  products: (f: ProductFilter) => call<Page<AdminProduct>>(`/products${qs(f)}`),
+  createProduct: (p: NewProduct) =>
+    call<AdminProduct>('/products', { method: 'POST', body: JSON.stringify(p) }),
   updateProduct: (id: number, patch: ProductPatch) =>
     call<AdminProduct>(`/products/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
 };
