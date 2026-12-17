@@ -1,0 +1,38 @@
+# One-shot job: create/update the DB tables, then exit.
+# Run BEFORE deploying a new backend version:
+#   kubectl -n glowie delete job migrate --ignore-not-found
+#   kubectl apply -f k8s/jobs/migrate.yaml
+#   kubectl -n glowie wait --for=condition=complete job/migrate --timeout=180s
+# (A Job cannot be changed once created, hence delete then apply.)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: glowie
+spec:
+  # Retries if postgres is not ready yet (each retry waits longer).
+  backoffLimit: 6
+  template:
+    spec:
+      # Never = a failed try leaves its pod, so its logs can be read.
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          # Same image and tag as the backend Deployment.
+          image: quangdm006/glowie-backend:b06b682068adcbad17e21bf77344d44837563ca2
+          command: ["npm", "run", "migrate"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: glowie-db
+                  key: DATABASE_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

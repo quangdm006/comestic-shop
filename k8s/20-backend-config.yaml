@@ -1,0 +1,19 @@
+# Non-secret backend settings. DATABASE_URL is in the Secret "glowie-db".
+# After changing a value: kubectl apply -f this file, then
+#   kubectl -n glowie rollout restart deployment backend
+# (pods read env vars only at start).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: glowie
+data:
+  NODE_ENV: production
+  LOG_LEVEL: info
+  # Per pod. 2 replicas x 10 = 20 connections, well under postgres'
+  # default max_connections (100). Re-check when adding replicas.
+  DB_POOL_MAX: "10"
+  DB_CONNECT_TIMEOUT_MS: "5000"
+  DB_STATEMENT_TIMEOUT_MS: "5000"
+  # Must be shorter than terminationGracePeriodSeconds in 30-backend.yaml.
+  SHUTDOWN_TIMEOUT_MS: "10000"

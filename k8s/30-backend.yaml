@@ -1,0 +1,97 @@
+# Backend API: 2 replicas behind the Service "backend".
+# The frontend's nginx calls http://backend:3000 (same name as in docker-compose).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: glowie
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  # Rolling update: start 1 new pod, wait until it is ready, then stop
+  # 1 old pod. Never fewer than 2 ready pods: no downtime on deploy.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      # Time between SIGTERM and SIGKILL. Covers preStop (5s) +
+      # app shutdown (SHUTDOWN_TIMEOUT_MS = 10s) with room to spare.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000     # "node" user of the image
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          # Tag = commit SHA pushed by CI. Change it to deploy a new version.
+          image: quangdm006/glowie-backend:b06b682068adcbad17e21bf77344d44837563ca2
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: backend-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: glowie-db
+                  key: DATABASE_URL
+          # Ready = DB reachable. Not ready -> removed from the Service,
+          # receives no traffic, but is NOT restarted.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          # Alive = process answers. Fails 3 x 10s -> container restarted.
+          # Uses /healthz (no DB check): a DB outage must not restart
+          # every backend pod, that would not fix anything.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            # On delete, K8s removes the pod from the Service and sends
+            # SIGTERM at the same time. Waiting 5s first lets every node
+            # stop routing to this pod, so no request hits a closing server.
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: glowie
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
