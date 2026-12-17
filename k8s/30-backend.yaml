@@ -33,7 +33,7 @@ spec:
       containers:
         - name: backend
           # Tag = commit SHA pushed by CI. Change it to deploy a new version.
-          image: quangdm006/glowie-backend:b06b682068adcbad17e21bf77344d44837563ca2
+          image: quangdm006/glowie-backend:admin-9859b56
           ports:
             - name: http
               containerPort: 3000
@@ -46,6 +46,14 @@ spec:
                 secretKeyRef:
                   name: glowie-db
                   key: DATABASE_URL
+            # Code for the admin page /admin. optional: true = if the Secret has
+            # no ADMIN_TOKEN key, the pod still starts with the admin API off (404).
+            - name: ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: glowie-db
+                  key: ADMIN_TOKEN
+                  optional: true
           # Ready = DB reachable. Not ready -> removed from the Service,
           # receives no traffic, but is NOT restarted.
           readinessProbe:

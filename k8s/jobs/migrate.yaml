@@ -24,7 +24,7 @@ spec:
       containers:
         - name: migrate
           # Same image and tag as the backend Deployment.
-          image: quangdm006/glowie-backend:b06b682068adcbad17e21bf77344d44837563ca2
+          image: quangdm006/glowie-backend:admin-9859b56
           command: ["npm", "run", "migrate"]
           env:
             - name: DATABASE_URL
