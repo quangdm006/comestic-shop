@@ -1,0 +1,91 @@
+# PostgreSQL: 1 pod with its own disk (PersistentVolumeClaim).
+# Needs the Secret "glowie-db" (see k8s/README.md) and a default StorageClass.
+
+# Headless Service (clusterIP: None): gives the pod a stable DNS name,
+# "postgres.glowie.svc.cluster.local", used in DATABASE_URL.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: glowie
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+---
+# StatefulSet instead of Deployment: the pod keeps the same name
+# (postgres-0) and the same disk across restarts and reschedules.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: glowie
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      # Postgres needs time to flush data to disk on shutdown.
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: glowie
+            - name: POSTGRES_DB
+              value: glowie
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: glowie-db
+                  key: POSTGRES_PASSWORD
+            # Data in a sub-folder of the volume: postgres refuses to
+            # initialize in a non-empty folder (some disks have lost+found).
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          # Ready = accepts connections. Backend and jobs reach it only then.
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "glowie", "-d", "glowie"]
+            periodSeconds: 5
+            failureThreshold: 3
+          # Restart only if stuck for a long time (6 x 10s = 1 minute).
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "glowie", "-d", "glowie"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+  # One PersistentVolumeClaim per pod: "data-postgres-0", 5 GiB.
+  # Deleting the StatefulSet keeps the claim (data safe).
+  # Deleting the namespace deletes the claim too: DATA IS LOST.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi

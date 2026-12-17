@@ -1,0 +1,34 @@
+# One-shot job: load sample data. Safe to run again (no duplicates).
+# Run after migrate:
+#   kubectl -n glowie delete job seed --ignore-not-found
+#   kubectl apply -f k8s/jobs/seed.yaml
+#   kubectl -n glowie wait --for=condition=complete job/seed --timeout=180s
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed
+  namespace: glowie
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: seed
+          image: quangdm006/glowie-backend:b06b682068adcbad17e21bf77344d44837563ca2
+          command: ["npm", "run", "seed:prod"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: glowie-db
+                  key: DATABASE_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

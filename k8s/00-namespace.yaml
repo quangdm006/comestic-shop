@@ -1,0 +1,7 @@
+# All GLOWIE objects live in their own namespace, separate from
+# kube-system and anything else on the cluster.
+# Delete everything at once: kubectl delete namespace glowie
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: glowie
