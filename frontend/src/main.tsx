@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout.tsx';
@@ -9,6 +9,10 @@ import { Products } from './pages/Products.tsx';
 import { StoreProvider } from './store.tsx';
 import './styles/base.css';
 import './styles/pages.css';
+
+// Trang quản trị tách thành file JS riêng, chỉ tải khi mở /admin:
+// khách mua hàng không phải tải code quản trị.
+const AdminApp = lazy(() => import('./admin/AdminApp.tsx'));
 
 function NotFound() {
   return (
@@ -25,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <StoreProvider>
         <Routes>
+          <Route path="admin/*" element={<Suspense fallback={null}><AdminApp /></Suspense>} />
           <Route element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="products" element={<Products />} />

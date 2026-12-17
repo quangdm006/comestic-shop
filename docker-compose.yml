@@ -68,6 +68,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-glowie}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-glowie}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      # Admin page /admin. Empty = admin API off. Set it in .env (secret).
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
     # No "command": uses the Dockerfile's CMD (start the server).
     depends_on:
       seed:

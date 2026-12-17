@@ -1,16 +1,24 @@
 // Lắp ráp ứng dụng Express. Tách khỏi server.ts để test gọi thẳng app
 // mà không cần mở cổng mạng.
 import express from 'express';
+import { config } from './config.ts';
 import type { Pool } from './db.ts';
 import { errorHandler, notFound } from './errors.ts';
 import { log } from './logger.ts';
 import { createMetrics, routeOf } from './metrics.ts';
+import { adminRouter } from './routes/admin.ts';
 import { catalogRouter } from './routes/catalog.ts';
 import { ordersRouter } from './routes/orders.ts';
 
 export type AppState = { shuttingDown: boolean };
+// adminToken mặc định lấy từ biến môi trường ADMIN_TOKEN; test truyền giá trị riêng.
+export type AppOptions = { adminToken?: string };
 
-export function createApp(pool: Pool, state: AppState = { shuttingDown: false }) {
+export function createApp(
+  pool: Pool,
+  state: AppState = { shuttingDown: false },
+  { adminToken = config.ADMIN_TOKEN }: AppOptions = {},
+) {
   const app = express();
   const metrics = createMetrics(pool);
 
@@ -59,6 +67,8 @@ export function createApp(pool: Pool, state: AppState = { shuttingDown: false })
 
   app.use(catalogRouter(pool));
   app.use(ordersRouter(pool));
+  // API quản trị: tắt khi ADMIN_TOKEN trống, xem adminAuth.ts.
+  app.use(adminRouter(pool, adminToken));
 
   app.use(notFound);
   app.use(errorHandler);
