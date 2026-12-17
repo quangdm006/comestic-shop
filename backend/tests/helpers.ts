@@ -31,6 +31,11 @@ export async function resetOrders(pool: pg.Pool) {
   await pool.query('TRUNCATE order_items, orders RESTART IDENTITY');
 }
 
+// Xoá hết tài khoản, phiên (và đơn hàng) giữa các test.
+export async function resetUsers(pool: pg.Pool) {
+  await pool.query('TRUNCATE order_items, orders, sessions, users RESTART IDENTITY');
+}
+
 export const validOrder = (items: { productId: number; quantity: number }[]) => ({
   customerName: 'Nguyễn Thị Lan',
   phone: '0901234567',

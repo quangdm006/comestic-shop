@@ -1,10 +1,11 @@
 import { ProductImage } from '../components/ProductImage.tsx';
 // Trang thanh toán: form thông tin giao hàng + tóm tắt giỏ hàng.
 // Tổng tiền hiển thị ở đây chỉ là tạm tính; backend tính lại từ giá trong DB.
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ApiError, api, type Order, type Shortage } from '../api.ts';
 import { money, thumbBg } from '../format.ts';
+import { useAuth } from '../auth.tsx';
 import { useStore } from '../store.tsx';
 
 type Form = { customerName: string; phone: string; address: string };
@@ -28,8 +29,16 @@ export function Checkout() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [shortages, setShortages] = useState<Shortage[]>([]);
   const [placed, setPlaced] = useState<{ order: Order; phone: string } | null>(null);
+  const { user } = useAuth();
 
-  if (placed) return <Success order={placed.order} phone={placed.phone} />;
+  // Đã đăng nhập: điền sẵn họ tên và SĐT (chỉ điền ô còn trống, khách vẫn sửa được
+  // nếu muốn giao cho người khác). Địa chỉ không lưu trong tài khoản nên khách tự nhập.
+  useEffect(() => {
+    if (!user) return;
+    setForm(f => ({ ...f, customerName: f.customerName || user.fullName, phone: f.phone || user.phone }));
+  }, [user]);
+
+  if (placed) return <Success order={placed.order} phone={placed.phone} loggedIn={!!user} />;
 
   if (!cart.length) {
     return (
@@ -91,6 +100,11 @@ export function Checkout() {
     <div className="container checkout">
       <form className="section checkout__form" onSubmit={submit} noValidate>
         <div className="section__head"><h2>Thông tin giao hàng</h2></div>
+        <p className="muted checkout__account">
+          {user
+            ? <>Đơn hàng sẽ lưu vào tài khoản <b>{user.fullName}</b>.</>
+            : <><Link to="/login" state={{ from: '/checkout' }}>Đăng nhập</Link> để lưu đơn vào tài khoản, hoặc đặt hàng không cần tài khoản.</>}
+        </p>
         {field('customerName', 'Họ và tên', { autoComplete: 'name', maxLength: 100 })}
         {field('phone', 'Số điện thoại', { autoComplete: 'tel', inputMode: 'numeric', maxLength: 10, placeholder: '0901234567' })}
         {field('address', 'Địa chỉ nhận hàng', { autoComplete: 'street-address', maxLength: 300 })}
@@ -139,7 +153,7 @@ export function Checkout() {
   );
 }
 
-function Success({ order, phone }: { order: Order; phone: string }) {
+function Success({ order, phone, loggedIn }: { order: Order; phone: string; loggedIn: boolean }) {
   return (
     <div className="container section page-state">
       <div className="page-state__icon">🎉</div>
@@ -149,7 +163,9 @@ function Success({ order, phone }: { order: Order; phone: string }) {
       <div className="page-state__actions">
         {/* SĐT truyền qua "state" của router, KHÔNG đặt lên URL: URL có thể bị lưu
             trong lịch sử trình duyệt và log truy cập của nginx/Ingress. */}
-        <Link to="/orders/lookup" state={{ id: String(order.id), phone }} className="btn-primary">Xem đơn hàng</Link>
+        {loggedIn
+          ? <Link to="/account/orders" className="btn-primary">Đơn hàng của tôi</Link>
+          : <Link to="/orders/lookup" state={{ id: String(order.id), phone }} className="btn-primary">Xem đơn hàng</Link>}
         <Link to="/" className="btn-outline">Về trang chủ</Link>
       </div>
     </div>

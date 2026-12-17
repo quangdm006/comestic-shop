@@ -6,9 +6,12 @@ import { api, type CategoryNode, type Product } from '../api.ts';
 import { NAV_LINKS } from '../content.ts';
 import { money, thumbBg } from '../format.ts';
 import { useStore } from '../store.tsx';
+import { useAuth } from '../auth.tsx';
 
 export function Header({ categories }: { categories: CategoryNode[] }) {
   const { cartCount, bump, openDrawer } = useStore();
+  const { user } = useAuth();
+  const location = useLocation();
   const badgeRef = useRef<HTMLElement>(null);
 
   // Hiệu ứng nảy số đếm giỏ hàng mỗi lần thêm sản phẩm.
@@ -25,10 +28,18 @@ export function Header({ categories }: { categories: CategoryNode[] }) {
         <Link to="/" className="logo">GLOW<span>IE</span></Link>
         <Search />
         <div className="header__actions">
-          <a href="#" className="header__action" onClick={e => e.preventDefault()}>
-            <span className="header__icon"><UserRound size={22} strokeWidth={1.8} /></span>
-            <span className="header__text"><small>Đăng nhập / Đăng ký</small><b>Tài khoản</b></span>
-          </a>
+          {/* Đã đăng nhập: tới "Đơn hàng của tôi". Chưa: tới trang đăng nhập, rồi quay lại trang đang xem. */}
+          {user ? (
+            <Link to="/account/orders" className="header__action">
+              <span className="header__icon"><UserRound size={22} strokeWidth={1.8} /></span>
+              <span className="header__text"><small>Xin chào</small><b>{user.fullName.split(' ').pop()}</b></span>
+            </Link>
+          ) : (
+            <Link to="/login" state={{ from: location.pathname + location.search }} className="header__action">
+              <span className="header__icon"><UserRound size={22} strokeWidth={1.8} /></span>
+              <span className="header__text"><small>Đăng nhập / Đăng ký</small><b>Tài khoản</b></span>
+            </Link>
+          )}
           <Link to="/orders/lookup" className="header__action hide-sm">
             <span className="header__icon"><PackageSearch size={22} strokeWidth={1.8} /></span>
             <span className="header__text"><small>Tra cứu</small><b>Đơn hàng</b></span>

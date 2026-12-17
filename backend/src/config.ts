@@ -26,6 +26,11 @@ const schema = z.object({
   // để không đoán mò được. Tạo ngẫu nhiên: openssl rand -hex 24
   ADMIN_TOKEN: z.string().trim().default('')
     .refine(v => v === '' || v.length >= 16, 'ADMIN_TOKEN phải để trống hoặc dài ít nhất 16 ký tự'),
+  // Phiên đăng nhập của khách hết hạn sau bao nhiêu ngày.
+  SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  // true = cookie đăng nhập chỉ gửi qua HTTPS. Bật khi site chạy HTTPS (Ingress + TLS).
+  // Đang chạy HTTP (NodePort) mà bật thì trình duyệt không gửi cookie -> không đăng nhập được.
+  COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform(v => v === 'true'),
 });
 
 const parsed = schema.safeParse(process.env);
