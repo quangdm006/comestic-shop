@@ -26,6 +26,13 @@ export const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
   cancelled: [],
 };
 
+// Ngày dạng 2026-12-17. So sánh chuỗi YYYY-MM-DD cũng đúng thứ tự thời gian.
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày dạng YYYY-MM-DD')
+  .refine(d => !Number.isNaN(Date.parse(d)), 'Ngày không hợp lệ');
+
+// Ngưỡng "sắp hết hàng" của bộ lọc tồn kho, bằng mặc định của trang Tổng quan.
+const LOW_STOCK = 10;
+
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 
 const summaryQuery = z.object({
@@ -37,14 +44,23 @@ const ordersQuery = z.object({
   status: z.enum(ORDER_STATUSES).optional(),
   // Tìm đúng cả số (10 chữ số) để dùng được index idx_orders_phone.
   phone: z.string().trim().regex(/^0\d{9}$/, 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0').optional(),
+  // Khoảng ngày đặt hàng (giờ Việt Nam), lấy cả ngày đầu và ngày cuối.
+  from: isoDate.optional(),
+  to: isoDate.optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-});
+}).refine(f => !f.from || !f.to || f.from <= f.to,
+  { message: 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc', path: ['from'] });
 
 const statusBody = z.object({ status: z.enum(ORDER_STATUSES) });
 
 const productsQuery = z.object({
   q: z.string().trim().min(1).max(100).optional(),
+  category: z.string().trim().min(1).max(100).optional(),   // slug, gồm cả danh mục con
+  brand: z.coerce.number().int().positive().optional(),     // id thương hiệu
+  // out = hết hàng (0), low = sắp hết (1..LOW_STOCK), in = còn nhiều (> LOW_STOCK)
+  stock: z.enum(['out', 'low', 'in']).optional(),
+  flash: z.enum(['true', 'false']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
@@ -71,7 +87,26 @@ const CHECK_MESSAGES: Record<string, string> = {
   products_check: 'Giá gốc phải lớn hơn hoặc bằng giá bán',
   products_price_check: 'Giá bán không được âm',
   products_stock_check: 'Tồn kho không được âm',
+  products_image_url_check: 'Ảnh phải là đường dẫn bắt đầu bằng / hoặc https://',
 };
+
+// Thêm sản phẩm mới. sold và rating bắt đầu từ 0 (chưa ai mua, chưa ai đánh giá).
+const createProductBody = z.object({
+  categoryId: z.number().int().positive('Chọn danh mục'),
+  brandId: z.number().int().positive('Chọn thương hiệu'),
+  name: z.string().trim().min(1, 'Nhập tên sản phẩm').max(200),
+  emoji: z.string().trim().max(8).optional().transform(v => v || null),
+  // Cùng quy tắc với CHECK trong DB: bắt đầu bằng "/" hoặc https://. Trống = không có ảnh.
+  imageUrl: z.string().trim().max(500)
+    .refine(v => v === '' || /^(\/|https:\/\/)/.test(v), 'Ảnh phải là đường dẫn bắt đầu bằng / hoặc https://')
+    .optional().transform(v => v || null),
+  price: money,
+  oldPrice: money.nullable().optional().transform(v => v ?? null),
+  stock: z.number().int().min(0, 'Tồn kho không được âm').max(1_000_000),
+  isFlashSale: z.boolean().default(false),
+}).strict()
+  .refine(b => b.oldPrice === null || b.oldPrice >= b.price,
+    { message: 'Giá gốc phải lớn hơn hoặc bằng giá bán', path: ['oldPrice'] });
 
 const ORDER_DETAIL_SQL = `
   SELECT o.id, o.customer_name AS "customerName", o.phone, o.address, o.total, o.status,
@@ -88,8 +123,11 @@ const ORDER_DETAIL_SQL = `
 
 const PRODUCT_SQL = `
   SELECT p.id, p.name, p.emoji, p.image_url AS "imageUrl", p.price, p.old_price AS "oldPrice",
-         p.stock, p.sold, p.is_flash_sale AS "isFlashSale", b.name AS "brandName"
-  FROM products p JOIN brands b ON b.id = p.brand_id`;
+         p.stock, p.sold, p.is_flash_sale AS "isFlashSale", b.name AS "brandName",
+         c.name AS "categoryName"
+  FROM products p
+  JOIN brands b     ON b.id = p.brand_id
+  JOIN categories c ON c.id = p.category_id`;
 
 async function orderDetail(db: Pool | pg.PoolClient, id: number) {
   const { rows: [order] } = await db.query(ORDER_DETAIL_SQL, [id]);
@@ -136,6 +174,14 @@ export function adminRouter(pool: Pool, adminToken: string) {
     const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
     if (f.status) where.push(`o.status = ${add(f.status)}`);
     if (f.phone) where.push(`o.phone = ${add(f.phone)}`);
+    // "Ngày 17" = từ 00:00 ngày 17 tới trước 00:00 ngày 18, giờ Việt Nam (server/DB chạy giờ UTC).
+    // Để nguyên cột created_at bên trái (không bọc trong hàm) để sau này thêm index
+    // cho orders(created_at) là truy vấn dùng được ngay.
+    // Ép về timestamp (KHÔNG có múi giờ) trước: "2026-01-10 00:00" AT TIME ZONE 'Asia/Ho_Chi_Minh'
+    // = 00:00 giờ VN = 17:00 UTC ngày 09. Nếu để kiểu date, Postgres tự hiểu là 00:00 UTC
+    // rồi đổi theo chiều ngược lại, lệch 14 tiếng.
+    if (f.from) where.push(`o.created_at >= (${add(f.from)}::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`);
+    if (f.to) where.push(`o.created_at < ((${add(f.to)}::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`);
 
     const { rows } = await pool.query(
       `SELECT o.id, o.customer_name AS "customerName", o.phone, o.total, o.status,
@@ -217,13 +263,28 @@ export function adminRouter(pool: Pool, adminToken: string) {
     const f = productsQuery.parse(req.query);
     const params: unknown[] = [];
     const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
-    let whereSql = '';
+    const where: string[] = [];
     if (f.q) {
       // Cùng cách tìm như trang khách (không dấu, không phân biệt hoa thường), dùng index pg_trgm.
       const ph = add(`%${f.q.replace(/[\\%_]/g, m => '\\' + m)}%`);
-      whereSql = `WHERE immutable_unaccent(lower(p.name)) LIKE immutable_unaccent(lower(${ph}))
-                     OR immutable_unaccent(lower(b.name)) LIKE immutable_unaccent(lower(${ph}))`;
+      where.push(`(immutable_unaccent(lower(p.name)) LIKE immutable_unaccent(lower(${ph}))
+                  OR immutable_unaccent(lower(b.name)) LIKE immutable_unaccent(lower(${ph})))`);
     }
+    if (f.category) {
+      // Danh mục được chọn và mọi danh mục con cháu (giống bộ lọc trang khách).
+      where.push(`p.category_id IN (
+        WITH RECURSIVE tree AS (
+          SELECT id FROM categories WHERE slug = ${add(f.category)}
+          UNION ALL
+          SELECT c2.id FROM categories c2 JOIN tree t ON c2.parent_id = t.id
+        ) SELECT id FROM tree)`);
+    }
+    if (f.brand) where.push(`p.brand_id = ${add(f.brand)}`);
+    if (f.stock === 'out') where.push('p.stock = 0');
+    if (f.stock === 'low') where.push(`p.stock BETWEEN 1 AND ${LOW_STOCK}`);
+    if (f.stock === 'in') where.push(`p.stock > ${LOW_STOCK}`);
+    if (f.flash) where.push(`p.is_flash_sale = ${add(f.flash === 'true')}`);
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const { rows } = await pool.query(
       `SELECT x.*, count(*) OVER () AS "totalCount"
        FROM (${PRODUCT_SQL} ${whereSql}) x
@@ -235,6 +296,34 @@ export function adminRouter(pool: Pool, adminToken: string) {
       items: rows.map(({ totalCount, ...p }) => p),
       page: f.page, limit: f.limit, total, totalPages: Math.ceil(total / f.limit),
     });
+  });
+
+  router.post(`${P}/products`, async (req, res) => {
+    const b = createProductBody.parse(req.body);
+
+    let id: number;
+    try {
+      ({ rows: [{ id }] } = await pool.query<{ id: number }>(
+        `INSERT INTO products (category_id, brand_id, name, emoji, image_url, price, old_price, stock, is_flash_sale)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING id`,
+        [b.categoryId, b.brandId, b.name, b.emoji, b.imageUrl, b.price, b.oldPrice, b.stock, b.isFlashSale],
+      ));
+    } catch (err) {
+      const e = err as { code?: string; constraint?: string };
+      // Dựa vào ràng buộc của DB thay vì SELECT kiểm tra trước: 2 admin thêm cùng lúc vẫn đúng.
+      // 23505 = trùng UNIQUE (brand_id, name); 23503 = danh mục/thương hiệu không tồn tại (khoá ngoại).
+      if (e.code === '23505') throw new HttpError(409, 'Thương hiệu này đã có sản phẩm cùng tên');
+      if (e.code === '23503') throw new HttpError(400, 'Danh mục hoặc thương hiệu không tồn tại');
+      if (e.code === '23514' && e.constraint && CHECK_MESSAGES[e.constraint]) {
+        throw new HttpError(400, CHECK_MESSAGES[e.constraint]);
+      }
+      throw err;
+    }
+
+    log.info('admin: thêm sản phẩm', { productId: id });
+    const { rows: [product] } = await pool.query(`${PRODUCT_SQL} WHERE p.id = $1`, [id]);
+    res.status(201).json(product);
   });
 
   router.patch(`${P}/products/:id`, async (req, res) => {

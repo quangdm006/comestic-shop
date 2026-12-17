@@ -105,10 +105,11 @@ Thiếu hoặc sai mã: 401. `ADMIN_TOKEN` trống: 404 (API quản trị tắt 
 |---|---|---|
 | GET | `/api/admin/me` | Kiểm tra mã (trang admin gọi khi đăng nhập) |
 | GET | `/api/admin/summary?lowStock=10` | Số đơn theo trạng thái, doanh thu đơn hoàn thành, sản phẩm sắp hết |
-| GET | `/api/admin/orders?status=&phone=&page=` | Danh sách đơn, lọc theo trạng thái / SĐT |
+| GET | `/api/admin/orders?status=&phone=&from=&to=&page=` | Danh sách đơn, lọc theo trạng thái / SĐT / khoảng ngày đặt (`YYYY-MM-DD`, giờ Việt Nam, lấy cả 2 đầu) |
 | GET | `/api/admin/orders/:id` | Chi tiết đơn (kèm SĐT, địa chỉ, các dòng hàng) |
 | PATCH | `/api/admin/orders/:id/status` | Đổi trạng thái, body `{"status":"confirmed"}` |
-| GET | `/api/admin/products?q=&page=` | Danh sách sản phẩm kèm tồn kho |
+| GET | `/api/admin/products?q=&category=&brand=&stock=&flash=&page=` | Danh sách sản phẩm kèm tồn kho. `category` = slug (gồm danh mục con), `brand` = id, `stock` = `out` (0) / `low` (1–10) / `in` (> 10), `flash` = `true` / `false` |
+| POST | `/api/admin/products` | Thêm sản phẩm: `categoryId`, `brandId`, `name`, `price`, `stock`, tuỳ chọn `oldPrice`, `emoji`, `imageUrl`, `isFlashSale`. Trùng tên trong cùng thương hiệu: 409 |
 | PATCH | `/api/admin/products/:id` | Sửa `price`, `oldPrice` (null = bỏ), `stock` (kèm `expectedStock`), `isFlashSale` |
 
 Vòng đời đơn: `pending → confirmed → shipping → completed`; từ 3 trạng thái đầu có thể

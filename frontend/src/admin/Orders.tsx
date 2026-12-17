@@ -1,5 +1,5 @@
 // Quản lý đơn hàng: lọc theo trạng thái, tìm theo SĐT, xem chi tiết và chuyển trạng thái.
-// Bộ lọc nằm trên URL (?status=&phone=&page=) để link từ trang Tổng quan mở đúng danh sách,
+// Bộ lọc nằm trên URL (?status=&phone=&from=&to=&page=) để link từ trang Tổng quan mở đúng danh sách,
 // và F5 không mất bộ lọc.
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
@@ -10,6 +10,11 @@ import { useApi } from '../useApi.ts';
 import { NEXT_STATUS, adminApi, type AdminOrder } from './adminApi.ts';
 import { useAdmin } from './AdminApp.tsx';
 import { Pager } from './Pager.tsx';
+
+// Ngày theo giờ Việt Nam dạng YYYY-MM-DD (máy admin có thể để múi giờ khác).
+const vnDate = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+const todayVN = () => vnDate(new Date());
+const daysAgoVN = (n: number) => vnDate(new Date(Date.now() - n * 86_400_000));
 
 const STATUSES: OrderStatus[] = ['pending', 'confirmed', 'shipping', 'completed', 'cancelled'];
 const isStatus = (s: string | null): s is OrderStatus => STATUSES.includes(s as OrderStatus);
@@ -28,6 +33,9 @@ export function Orders() {
   const [params, setParams] = useSearchParams();
   const status = isStatus(params.get('status')) ? (params.get('status') as OrderStatus) : undefined;
   const phone = params.get('phone') ?? '';
+  // Khoảng ngày đặt (YYYY-MM-DD, giờ Việt Nam). Ô <input type="date"> trả đúng định dạng này.
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
   const page = Number(params.get('page')) || 1;
 
   const [phoneInput, setPhoneInput] = useState(phone);
@@ -37,8 +45,8 @@ export function Orders() {
   const [version, setVersion] = useState(0);
 
   const { data, error, loading, retry } = useApi(
-    () => adminApi.orders({ status, phone: phone || undefined, page }),
-    [status, phone, page, version],
+    () => adminApi.orders({ status, phone: phone || undefined, from: from || undefined, to: to || undefined, page }),
+    [status, phone, from, to, page, version],
   );
 
   const setFilter = (next: Record<string, string | undefined>) => {
@@ -69,6 +77,15 @@ export function Orders() {
           </form>
         </div>
         {phoneError && <div className="alert">{phoneError}</div>}
+
+        <div className="admin-filters">
+          <label>Từ ngày <input type="date" value={from} max={to || undefined} onChange={e => setFilter({ from: e.target.value || undefined })} /></label>
+          <label>đến <input type="date" value={to} min={from || undefined} onChange={e => setFilter({ to: e.target.value || undefined })} /></label>
+          <button type="button" className="admin-link" onClick={() => { const d = todayVN(); setFilter({ from: d, to: d }); }}>Hôm nay</button>
+          <button type="button" className="admin-link" onClick={() => setFilter({ from: daysAgoVN(6), to: todayVN() })}>7 ngày qua</button>
+          {(from || to) && <button type="button" className="admin-link" onClick={() => setFilter({ from: undefined, to: undefined })}>Xoá ngày</button>}
+          {data && <span className="muted admin-count">{data.total} đơn</span>}
+        </div>
 
         <div className="admin-tabs">
           <button className={!status ? 'active' : ''} onClick={() => setFilter({ status: undefined })}>Tất cả</button>
