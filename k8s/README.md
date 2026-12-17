@@ -16,6 +16,7 @@ cd comestic-shop
 | `40-frontend.yaml` | Frontend: Deployment (2 pod) + Service NodePort `30080` |
 | `jobs/migrate.yaml` | Job tạo/cập nhật bảng |
 | `jobs/seed.yaml` | Job nạp dữ liệu mẫu |
+| `cd/rbac.yaml` | Quyền tối thiểu cho CD (ServiceAccount `cd-deployer`), xem mục CD |
 
 Secret `glowie-db` (mật khẩu DB) **không nằm trong Git**: tạo bằng lệnh ở bước 2.
 
@@ -116,7 +117,84 @@ sẽ tự bị đưa về màn hình đăng nhập.
 Lưu ý: NodePort đang là HTTP, mã quản trị đi qua mạng **không mã hoá**. Chỉ mở firewall
 cổng 30080 cho IP của bạn; cần HTTPS (Ingress + cert-manager) trước khi mở cho mọi người.
 
-## Cập nhật phiên bản mới
+## CD: tự deploy khi merge vào main
+
+```
+merge vào main ─► CI (test, build, đẩy image :<SHA>) ─► CD (.github/workflows/cd.yml)
+                                                         migrate ─► rolling update ─► smoke test
+                                                         hỏng thì tự rollout undo
+```
+
+CD chạy trên một **self-hosted runner đặt trên k8s-master**. Runner tự gọi ra GitHub
+(chỉ HTTPS đi ra), nên **không mở thêm cổng nào** vào cụm. Runner chạy bằng user
+`gh-runner` (không sudo), kubectl của nó dùng ServiceAccount `cd-deployer`
+(`k8s/cd/rbac.yaml`): chỉ deploy được trong namespace `glowie`, không đọc được Secret,
+không xoá được postgres/PVC/namespace.
+
+Tag image trong các file YAML trên Git **không cần sửa tay nữa**: CD tự thay bằng SHA của
+commit vừa qua CI, chỉ trong bản sao trên runner.
+
+### Cài đặt (một lần)
+
+**1. RBAC và kubeconfig cho runner** (trên master, quyền admin cụm):
+
+```bash
+kubectl apply -f k8s/cd/rbac.yaml
+sudo useradd --create-home --shell /bin/bash gh-runner
+CA=$(kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
+SERVER=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+TOKEN=$(kubectl -n glowie get secret cd-deployer-token -o jsonpath='{.data.token}' | base64 -d)
+sudo -u gh-runner mkdir -p /home/gh-runner/.kube
+sudo -u gh-runner tee /home/gh-runner/.kube/config >/dev/null <<EOF
+apiVersion: v1
+kind: Config
+clusters: [{name: glowie, cluster: {server: $SERVER, certificate-authority-data: $CA}}]
+users: [{name: cd-deployer, user: {token: $TOKEN}}]
+contexts: [{name: cd, context: {cluster: glowie, user: cd-deployer, namespace: glowie}}]
+current-context: cd
+EOF
+sudo chmod 600 /home/gh-runner/.kube/config; unset TOKEN
+sudo -u gh-runner kubectl auth can-i get secrets -n glowie     # phải ra: no
+```
+
+**2. Lấy mã đăng ký runner**: GitHub repo → Settings → Actions → Runners →
+**New self-hosted runner** → Linux x64. Copy chuỗi sau `--token` (hết hạn sau 1 giờ).
+
+**3. Cài runner** (trên master):
+
+```bash
+sudo -iu gh-runner
+mkdir -p actions-runner && cd actions-runner
+V=$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest | grep -m1 '"tag_name"' | cut -d'"' -f4 | sed 's/^v//')
+curl -fsSL -o runner.tar.gz "https://github.com/actions/runner/releases/download/v${V}/actions-runner-linux-x64-${V}.tar.gz"
+tar xzf runner.tar.gz && rm runner.tar.gz
+./config.sh --unattended --url https://github.com/quangdm006/comestic-shop \
+  --name k8s-master --labels glowie-deploy --token <MÃ_ĐĂNG_KÝ>
+exit
+cd /home/gh-runner/actions-runner
+sudo ./bin/installdependencies.sh        # thư viện runner cần (libicu...)
+sudo ./svc.sh install gh-runner          # chạy như service systemd, tự bật lại khi reboot
+sudo ./svc.sh start
+sudo ./svc.sh status
+```
+
+Trên GitHub (Settings → Actions → Runners) runner `k8s-master` phải hiện **Idle**.
+
+**4. Bảo vệ runner (repo đang public, bắt buộc)**: Settings → Actions → General →
+"Fork pull request workflows from outside collaborators" → chọn
+**Require approval for all external contributors**. Không làm bước này thì người lạ có thể
+mở pull request sửa workflow để chạy code trên chính máy master.
+
+### Dùng hằng ngày
+
+- Merge PR vào main là xong. Theo dõi ở tab **Actions** → CI rồi CD.
+- Deploy lại bản main hiện tại: Actions → CD → **Run workflow**.
+- CD hỏng ở bước migrate: bản cũ vẫn chạy nguyên (chưa rollout gì). Xem log trong job CD.
+- CD hỏng ở bước deploy/smoke test: tự `rollout undo` về bản trước.
+- Gỡ runner: `cd /home/gh-runner/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh uninstall`,
+  rồi xoá runner trên GitHub.
+
+## Cập nhật phiên bản thủ công (khi không dùng CD)
 
 CI đẩy image có tag là commit SHA trên main. Đổi tag ở **4 chỗ** (backend, frontend, 2 job).
 Chỉ deploy tag mà CI đã đẩy xong (xem tab Actions trên GitHub), không thì pod bị `ImagePullBackOff`.

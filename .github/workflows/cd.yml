@@ -1,0 +1,118 @@
+# CD: deploy to the kubeadm cluster after CI succeeds on main.
+#
+#   push to main ─► CI (test, build, push images :<SHA>) ─► CD (this file)
+#                                                            migrate Job
+#                                                            rolling update backend + frontend
+#                                                            smoke test, roll back on failure
+#
+# Runs on a self-hosted runner installed on k8s-master (label "glowie-deploy").
+# The runner polls GitHub (outgoing HTTPS only): no port is opened on the cluster.
+# Its kubectl can only deploy in the "glowie" namespace (k8s/cd/rbac.yaml).
+# Setup: k8s/README.md, section "CD".
+#
+# Security (public repo): "workflow_run" always uses this file as it is on main,
+# so a pull request cannot change what CD does. Also set
+# Settings > Actions > General > "Require approval for all external contributors",
+# so a fork's pull request can never run its own workflow on the self-hosted runner.
+
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Manual re-deploy of the current main (Actions tab > CD > Run workflow).
+  workflow_dispatch:
+
+# One deploy at a time. A new one waits for the running one (never cancels it
+# halfway through a rollout).
+concurrency:
+  group: cd-glowie
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Only after a successful CI run triggered by a push to main
+    # (CI also runs on pull requests: those must never deploy).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: [self-hosted, linux, glowie-deploy]
+    timeout-minutes: 20
+    env:
+      NS: glowie
+      # The exact commit CI tested and built. Images are tagged with it.
+      TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Check cluster access
+        run: |
+          kubectl version
+          kubectl -n "$NS" get deploy
+
+      # The manifests in Git keep a fixed tag. CD swaps in the tag of this
+      # commit, only in the runner's copy (nothing is committed back).
+      - name: Set image tag to ${{ env.TAG }}
+        run: |
+          sed -i -E "s#(quangdm006/glowie-(backend|frontend)):[^[:space:]]+#\1:${TAG}#" \
+            k8s/30-backend.yaml k8s/40-frontend.yaml k8s/jobs/migrate.yaml
+          grep -h "image: quangdm006" k8s/30-backend.yaml k8s/40-frontend.yaml k8s/jobs/migrate.yaml
+
+      # Tables first, then the code that uses them. A failed migration stops
+      # the deploy: the old version keeps running untouched.
+      - name: Migrate database
+        run: |
+          kubectl -n "$NS" delete job migrate --ignore-not-found --wait=true
+          kubectl apply -f k8s/jobs/migrate.yaml
+          if ! kubectl -n "$NS" wait --for=condition=complete job/migrate --timeout=300s; then
+            kubectl -n "$NS" logs job/migrate --tail=100 || true
+            exit 1
+          fi
+          kubectl -n "$NS" logs job/migrate --tail=5
+
+      - name: Deploy backend and frontend
+        id: deploy
+        run: |
+          kubectl apply -f k8s/20-backend-config.yaml -f k8s/30-backend.yaml -f k8s/40-frontend.yaml
+          kubectl -n "$NS" rollout status deployment/backend --timeout=300s
+          kubectl -n "$NS" rollout status deployment/frontend --timeout=300s
+
+      # Through the NodePort on this node: nginx -> backend -> postgres.
+      - name: Smoke test
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS -o /dev/null http://127.0.0.1:30080/ &&
+               curl -fsS "http://127.0.0.1:30080/api/products?limit=1" | grep -q '"items"'; then
+              echo "OK"; exit 0
+            fi
+            sleep 5
+          done
+          echo "Smoke test failed"; exit 1
+
+      # Deploy or smoke test failed: go back to the previous ReplicaSets.
+      # (A failed migration never reaches here: nothing was rolled out.)
+      - name: Roll back
+        if: failure() && steps.deploy.outcome != 'skipped'
+        run: |
+          kubectl -n "$NS" rollout undo deployment/backend
+          kubectl -n "$NS" rollout undo deployment/frontend
+          kubectl -n "$NS" rollout status deployment/backend --timeout=300s
+          kubectl -n "$NS" get pods -o wide
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Deploy ${TAG:0:7}: ${{ job.status }}"
+            echo '```'
+            kubectl -n "$NS" get deploy -o custom-columns=NAME:.metadata.name,READY:.status.readyReplicas,IMAGE:.spec.template.spec.containers[0].image
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

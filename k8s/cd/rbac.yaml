@@ -1,0 +1,71 @@
+# Identity used by the CD pipeline (GitHub Actions runner on k8s-master).
+# Least privilege: it can only deploy GLOWIE in the "glowie" namespace.
+#   - CAN: apply Deployments/Services/ConfigMaps, run the migrate Job,
+#          watch rollouts, read pod logs, roll back.
+#   - CANNOT: read or change Secrets, touch postgres (StatefulSet, PVC),
+#          delete the namespace, or do anything in other namespaces.
+# Note: it can create Jobs, and a Job's pod can mount the glowie-db Secret.
+# So whoever controls the runner can, indirectly, use the DB password.
+# Protect the runner like a production credential (see k8s/README.md, CD section).
+#
+# Apply once (as cluster admin): kubectl apply -f k8s/cd/rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cd-deployer
+  namespace: glowie
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cd-deployer
+  namespace: glowie
+rules:
+  # kubectl apply / rollout status / rollout undo on the app.
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  # rollout undo reads the old ReplicaSets to find the previous version.
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["services", "configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  # The migrate Job: delete the old one, create a new one, wait for it.
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+  # Status and logs when something fails.
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cd-deployer
+  namespace: glowie
+subjects:
+  - kind: ServiceAccount
+    name: cd-deployer
+    namespace: glowie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cd-deployer
+---
+# Long-lived token for the ServiceAccount (stored by K8s in this Secret).
+# The runner's kubeconfig is built from it. Rotate: delete this Secret,
+# apply again, rebuild the kubeconfig.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cd-deployer-token
+  namespace: glowie
+  annotations:
+    kubernetes.io/service-account.name: cd-deployer
+type: kubernetes.io/service-account-token
