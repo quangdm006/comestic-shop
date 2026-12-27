@@ -1,0 +1,5 @@
+apiVersion: v2
+name: postgres
+description: Postgres For GLOWIE
+version: 0.1.0 # version của chart
+appVersion: "16" # version của Postgres
