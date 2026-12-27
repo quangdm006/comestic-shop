@@ -1,0 +1,78 @@
+# Chạy thử cả shop trên máy, trước khi lên K8s:
+#   1. Sao chép .env.example thành .env, điền POSTGRES_PASSWORD
+#   2. docker compose up -d --build
+#   3. Mở http://localhost:8080
+#
+# Thứ tự khởi động giống hệt trên K8s:
+#   db (sẵn sàng) -> migrate (xong) -> seed (xong) -> backend (sẵn sàng) -> frontend
+
+name: glowie
+
+# Phần dùng chung cho migrate, seed, backend: cùng image, cùng DATABASE_URL.
+# "db" trong DATABASE_URL là tên service Postgres bên dưới.
+x-backend: &backend
+  build: ./backend
+  image: quangdm006/glowie-backend:${IMAGE_TAG:-local}
+  environment: &backend-env
+    DATABASE_URL: postgres://glowie:${POSTGRES_PASSWORD:?Hãy đặt POSTGRES_PASSWORD trong .env}@db:5432/glowie
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: glowie
+      POSTGRES_DB: glowie
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Hãy đặt POSTGRES_PASSWORD trong .env}
+    volumes:
+      # Dữ liệu còn sau "docker compose down", chỉ mất khi "docker compose down -v".
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h 127.0.0.1: bỏ qua Postgres tạm (chỉ nghe socket) chạy lúc khởi tạo lần đầu.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "glowie", "-d", "glowie"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    # Không có "ports": DB chỉ các container khác gọi được.
+
+  # Chạy một lần rồi thoát, tương đương Job trên K8s.
+  migrate:
+    <<: *backend
+    command: ["npm", "run", "migrate"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  seed:
+    <<: *backend
+    command: ["npm", "run", "seed:prod"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  backend:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    healthcheck:
+      # Cùng endpoint mà readinessProbe trên K8s sẽ dùng.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    # Dài hơn SHUTDOWN_TIMEOUT_MS (10 giây) để app kịp tắt an toàn.
+    stop_grace_period: 15s
+
+  frontend:
+    build: ./frontend
+    image: quangdm006/glowie-frontend:${IMAGE_TAG:-local}
+    environment:
+      BACKEND_URL: http://backend:3000
+    depends_on:
+      # nginx không khởi động được nếu chưa tìm thấy tên "backend".
+      backend: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
+
+volumes:
+  pgdata:

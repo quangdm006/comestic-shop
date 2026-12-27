@@ -1,0 +1,51 @@
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Nén file chữ (js, css, json) trước khi gửi, trang tải nhanh hơn.
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Chuyển lời gọi API sang backend, giữ nguyên đường dẫn.
+    # Chỉ mở /api/: /metrics và /readyz của backend không lộ ra ngoài.
+    location /api/ {
+        proxy_pass ${BACKEND_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+    }
+
+    # Tên file trong /assets/ có mã băm (index-a1b2c3.js), nội dung đổi thì tên đổi,
+    # nên trình duyệt được giữ bản cũ rất lâu.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # Ảnh không tồn tại thì báo 404, không trả nhầm index.html.
+    location /images/ {
+        try_files $uri =404;
+    }
+
+    # index.html phải luôn hỏi lại server, nếu không khách vẫn thấy bản cũ sau khi deploy.
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
+    # /products, /admin... không có file thật: trả index.html để React Router xử lý.
+    # Thiếu dòng này thì bấm F5 ở /products sẽ bị 404.
+    location / {
+        try_files $uri /index.html;
+    }
+
+    # Cho K8s kiểm tra riêng nginx: backend chết không kéo frontend chết theo.
+    location = /nginx-healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+}
