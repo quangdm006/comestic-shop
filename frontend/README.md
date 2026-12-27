@@ -1,7 +1,7 @@
 # GLOWIE – Frontend
 
-React 19 + TypeScript + Vite, chuyển từ bản web tĩnh (`index.html`, `css/style.css`, `js/`
-ở thư mục gốc). Giao diện giữ nguyên: `src/styles/base.css` là bản sao của `css/style.css`,
+React 19 + TypeScript + Vite. Giao diện chuyển từ bản web tĩnh ban đầu (đã xoá, xem lại bằng
+`git show 5bdb85a:index.html`): `src/styles/base.css` là CSS của bản đó,
 `src/styles/pages.css` chỉ thêm phần cho các trang mới.
 
 ## Chạy khi phát triển

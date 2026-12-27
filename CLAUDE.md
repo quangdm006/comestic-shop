@@ -1,7 +1,8 @@
 # GLOWIE – Shop mỹ phẩm (dự án cá nhân cho CV DevOps)
 
 ## Bối cảnh
-- Giao diện gốc là web tĩnh: index.html, css/style.css, js/data.js, js/main.js.
+- Giao diện gốc là web tĩnh, đã chuyển hết sang React và xoá khỏi repo
+  (xem lại: git show 5bdb85a:index.html; CSS gốc nằm ở frontend/src/styles/base.css).
 - Mục tiêu: chuyển thành React + TypeScript (frontend), Node.js + TypeScript (backend), PostgreSQL.
 - Claude viết phần code ứng dụng. Phần hạ tầng (Dockerfile, docker-compose,
   Kubernetes, CI/CD, Docker Hub): Claude chỉ viết khi tôi yêu cầu, tôi review

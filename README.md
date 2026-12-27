@@ -5,7 +5,6 @@
 | `backend/`  | API Node.js + TypeScript + Express, PostgreSQL. Xem [backend/README.md](backend/README.md) |
 | `frontend/` | React + TypeScript + Vite. Xem [frontend/README.md](frontend/README.md) |
 | `docs/`     | Giải thích thiết kế database: [docs/database.md](docs/database.md) |
-| `index.html`, `css/`, `js/` | Bản web tĩnh gốc (để đối chiếu giao diện) |
 
 ## Chạy toàn bộ ở máy
 
