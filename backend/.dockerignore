@@ -1,0 +1,9 @@
+# Những thứ KHÔNG đưa vào lúc build image: nhẹ hơn, và không lộ secret trong .env.
+node_modules
+dist
+tests
+.env
+.env.*
+*.log
+Dockerfile
+.dockerignore
