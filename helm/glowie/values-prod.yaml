@@ -1,0 +1,4 @@
+# Giá trị riêng cho cụm đang chạy, ghi đè lên values.yaml.
+# Sau này CI sẽ tự sửa dòng tag này mỗi khi có image mới.
+image:
+  tag: "6f98a172f12714202103b884b71c621e27251d77"

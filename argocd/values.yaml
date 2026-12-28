@@ -1,0 +1,32 @@
+# Values rút gọn cho chart argo-cd 10.20.14, dành cho cụm lab ít RAM
+
+dex:
+  enabled: false            # đăng nhập qua Google/GitHub: chưa cần
+notifications:
+  enabled: false            # gửi thông báo Slack, email: chưa cần
+applicationSet:
+  replicas: 0               # tạo hàng loạt ứng dụng: chưa cần
+
+controller:                 # so sánh Git với cụm, rồi cập nhật cụm
+  resources:
+    requests: { cpu: 100m, memory: 200Mi }
+    limits: { memory: 512Mi }
+
+repoServer:                 # tải repo từ GitHub, chạy "helm template"
+  resources:
+    requests: { cpu: 50m, memory: 100Mi }
+    limits: { memory: 256Mi }
+
+server:                     # giao diện web
+  service:
+    type: NodePort
+    nodePortHttp: 30081     # mặc định là 30080, trùng với shop
+    nodePortHttps: 30443
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 192Mi }
+
+redis:                      # bộ nhớ đệm
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 64Mi }
