@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application                 # loại resource do Argo CD thêm vào cụm
+metadata:
+  name: glowie
+  namespace: argocd               # Application nằm cùng chỗ với Argo CD
+spec:
+  project: default
+  source:                         # LẤY TỪ ĐÂU
+    repoURL: https://github.com/quangdm006/comestic-shop.git
+    targetRevision: main          # chỉ theo dõi nhánh main
+    path: helm/glowie
+    helm:
+      valueFiles:                 # file sau ghi đè file trước
+        - values.yaml
+        - values-prod.yaml
+  destination:                    # CÀI VÀO ĐÂU
+    server: https://kubernetes.default.svc   # chính cụm này
+    namespace: glowie
