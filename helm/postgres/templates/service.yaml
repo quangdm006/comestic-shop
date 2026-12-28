@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres # khớp với "@postgres: 5432" trong DATABASE_URL
+spec:
+  clusterIP: None # headless: tên trỏ thẳng tới IP của pod
+  selector:
+    app: postgres # tìm pod có nhãn này
+  ports:
+    - port: 5432

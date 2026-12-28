@@ -1,0 +1,11 @@
+image: postgres:16-alpine
+database: glowie
+user: glowie
+secretName: glowie-db
+storage: 5Gi
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
