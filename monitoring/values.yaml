@@ -1,0 +1,55 @@
+# Values rút gọn cho kube-prometheus-stack 96.11.1, dành cho cụm lab ít RAM
+
+# ----- TẮT những phần chưa cần -----
+alertmanager:
+  enabled: false              # gửi cảnh báo qua email, Slack
+defaultRules:
+  create: false               # các luật cảnh báo có sẵn
+kubeApiServer:
+  enabled: false              # số liệu của API server, tốn nhiều RAM
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+# ----- Operator: tạo và cấu hình Prometheus giúp bạn -----
+prometheusOperator:
+  admissionWebhooks:
+    enabled: false            # bộ kiểm tra cấu hình, lab chưa cần
+  tls:
+    enabled: false            # đi kèm webhook ở trên
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 128Mi }
+
+# ----- Prometheus: thu thập và lưu số liệu -----
+prometheus:
+  prometheusSpec:
+    retention: 2d             # chỉ giữ số liệu 2 ngày
+    scrapeInterval: 60s       # mỗi phút lấy số liệu một lần
+    # Nhận ServiceMonitor từ mọi chart, để theo dõi được backend
+    serviceMonitorSelectorNilUsesHelmValues: false
+    nodeSelector:
+      kubernetes.io/hostname: worker-1   # máy còn nhiều RAM hơn
+    resources:
+      requests: { cpu: 100m, memory: 300Mi }
+      limits: { memory: 512Mi }
+
+# ----- Grafana: vẽ biểu đồ -----
+grafana:
+  admin:
+    existingSecret: grafana-admin        # mật khẩu nằm trong Secret, không lên Git
+  service:
+    type: NodePort
+    nodePort: 30300
+  nodeSelector:
+    kubernetes.io/hostname: worker-2     # chia đều tải với Prometheus
+  testFramework:
+    enabled: false
+  resources:
+    requests: { cpu: 50m, memory: 100Mi }
+    limits: { memory: 256Mi }
