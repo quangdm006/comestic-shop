@@ -1,0 +1,101 @@
+name: CI
+
+on:                                   # KHI NÀO chạy
+  pull_request:
+    branches: [main]
+    paths: ["backend/**", "frontend/**", ".github/workflows/ci.yml"]
+  push:
+    branches: [main]                  # merge PR cũng tính là push vào main
+    paths: ["backend/**", "frontend/**", ".github/workflows/ci.yml"]
+
+concurrency:                          # mỗi nhánh chỉ chạy một CI tại một thời điểm
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read                      # mặc định chỉ được đọc repo
+
+jobs:
+  backend:                            # JOB 1: kiểm tra backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:                       # Postgres tạm, chỉ sống trong lúc chạy test
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci_password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+    env:                              # mật khẩu dùng một lần, không phải bí mật
+      DATABASE_URL: postgres://postgres:ci_password@localhost:5432/glowie_test
+      TEST_DATABASE_URL: postgres://postgres:ci_password@localhost:5432/glowie_test
+    steps:
+      - uses: actions/checkout@v7     # tải code về
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  frontend:                           # JOB 2: kiểm tra frontend, song song với job 1
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  image:                              # JOB 3: build image
+    needs: [backend, frontend]        # chỉ chạy khi cả hai job trên đạt
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [backend, frontend]      # chạy 2 lần, mỗi lần một image
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: github.event_name == 'push'
+        with:
+          username: quangdm006
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.app }}
+          push: ${{ github.event_name == 'push' }}   # PR thì chỉ build thử, không push
+          tags: quangdm006/glowie-${{ matrix.app }}:${{ github.sha }}
+
+  update-tag:                         # JOB 4: báo cho Argo CD qua Git
+    needs: image
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                 # chỉ riêng job này được ghi vào repo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Ghi tag mới vào values-prod.yaml
+        run: |
+          sed -i -E "s/^  tag: .*/  tag: \"${GITHUB_SHA}\"/" helm/glowie/values-prod.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Deploy ${GITHUB_SHA::7}"
+          git pull --rebase origin main
+          git push origin main
