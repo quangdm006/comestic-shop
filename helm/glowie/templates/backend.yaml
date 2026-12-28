@@ -13,14 +13,14 @@ spec:
         app: backend
       annotations: 
         # Cấu hình đổi -> mã băm đổi -> k8s tự thay pod mới
-        checksum/config: {{toYaml .Values.backend.config | sha256}}
+        checksum/config: {{toYaml .Values.backend.config | sha256sum}}
     spec: 
       terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true # từ chối chạy nếu image dùng root
       containers:
         - name: backend
-          image: "{{ .Values.image.registry }}/glowie-backend:{{ required 'Thiếu image.tag' .Values.image.tag }}"
+          image: "{{ .Values.image.registry }}/glowie-backend:{{ required "Thiếu image.tag" .Values.image.tag }}"
           ports:
             - containerPort: 3000
           envFrom:
@@ -28,6 +28,11 @@ spec:
                 name: backend-config # lấy tất cả biến từ configmap
           env:
             - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: DATABASE_URL
+            - name: ADMIN_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.secretName }}
