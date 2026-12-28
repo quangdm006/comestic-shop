@@ -28,5 +28,5 @@ frontend:
       memory: 32Mi
     limits:
       memory: 128Mi
-  seed:
-    enable: false
+seed:
+  enabled: false
