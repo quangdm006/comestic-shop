@@ -1,0 +1,5 @@
+apiVersion: v2 
+name: glowie # tên chart
+description: BE và FE của GLOWIE
+version: 0.1.0 # phiên bản của chart, tăg khi sửa chart
+appVersion: "1.0.0" # phiên bản của ứng dụng

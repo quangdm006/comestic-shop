@@ -1,0 +1,32 @@
+image: 
+  registry: quangdm006
+  tag: ""
+
+secretName: glowie-db
+
+backend:
+  replicas: 2
+  config:
+    NODE_ENV: production
+    LOG_LEVEL: info
+    DB_POOL_MAX: "10" # mỗi pod tối đa 10 kết nối DB, 2 pod là 20
+    SHUTDOWN_TIMEOUT_MS: "10000" # 10 giây để xử lí nốt request trước  khi tắt
+    COOKIE_SECURE: "false" # đổi thành "true" khi đã có HTTPS
+  resources:
+    requests: # phần được giữ chỗ trên node
+      cpu: 100m
+      memory: 128Mi
+    limits: # vượt mức này thì container bị tắt  (OOMKilled)
+      memory: 256Mi
+
+frontend:
+  replicas: 2
+  nodePort: 30080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+seed:
+  enabled: false
