@@ -16,3 +16,7 @@ spec:
   destination:                    # CÀI VÀO ĐÂU
     server: https://kubernetes.default.svc   # chính cụm này
     namespace: glowie
+  syncPolicy:
+    automated:
+      prune: true       # xoá khỏi Git thì cũng xoá khỏi cụm
+      selfHeal: true    # ai sửa tay trên cụm thì tự đưa về đúng như Git
