@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: {{.Values.backend.replicas}}
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+      annotations: 
+        # Cấu hình đổi -> mã băm đổi -> k8s tự thay pod mới
+        checksum/config: {{toYaml .Values.backend.config | sha256}}
+    spec: 
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true # từ chối chạy nếu image dùng root
+      containers:
+        - name: backend
+          image: "{{ .Values.image.registry }}/glowie-backend:{{ required 'Thiếu image.tag' .Values.image.tag }}"
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: backend-config # lấy tất cả biến từ configmap
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: ADMIN_TOKEN
+          readinessProbe:             # sẵn sàng nhận request chưa? (có kiểm tra DB)
+            httpGet:
+              path: /readyz
+              port: 3000
+            periodSeconds: 5
+          livenessProbe:              # tiến trình còn sống không? (không kiểm tra DB)
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5            # chờ Service ngừng gửi request rồi mới tắt
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend                       # nginx gọi http://backend:3000
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 3000
