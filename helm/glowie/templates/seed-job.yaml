@@ -1,0 +1,27 @@
+{{- if .Values.seed.enabled }}        # chỉ tạo Job này khi bật seed
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed
+  annotations:
+    # Chạy SAU khi cài xong, lúc bảng đã có sẵn
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: seed
+          image: "{{ .Values.image.registry }}/glowie-backend:{{ required "Thiếu image.tag" .Values.image.tag }}"
+          command: ["npm", "run", "seed:prod"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: DATABASE_URL
+{{- end }}

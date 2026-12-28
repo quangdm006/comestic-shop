@@ -1,0 +1,27 @@
+apiVersion: batch/v1
+kind: Job                             # chạy một lần rồi thoát, khác Deployment chạy mãi
+metadata:
+  name: migrate
+  annotations:
+    # Chạy TRƯỚC khi cài mới và TRƯỚC mỗi lần nâng cấp
+    helm.sh/hook: pre-install,pre-upgrade
+    # Xoá Job cũ trước khi tạo Job mới
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3                     # lỗi thì thử lại tối đa 3 lần
+  template:
+    spec:
+      restartPolicy: Never            # pod lỗi được giữ lại để xem log
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: migrate
+          # Cùng image với backend, chỉ khác lệnh chạy
+          image: "{{ .Values.image.registry }}/glowie-backend:{{ required "Thiếu image.tag" .Values.image.tag }}"
+          command: ["npm", "run", "migrate"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: DATABASE_URL

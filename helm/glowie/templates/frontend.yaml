@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: frontend
+          image: "{{ .Values.image.registry }}/glowie-frontend:{{ required "Thiếu image.tag" .Values.image.tag }}"
+          ports:
+            - containerPort: 8080
+          env:
+            - name: BACKEND_URL
+              value: http://backend:3000   # tên Service của backend
+          readinessProbe:
+            httpGet:
+              path: /nginx-healthz         # chỉ kiểm tra nginx, không phụ thuộc backend
+              port: 8080
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /nginx-healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            {{- toYaml .Values.frontend.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  type: NodePort                           # mở cổng ra ngoài cụm
+  selector:
+    app: frontend
+  ports:
+    - port: 8080
+      nodePort: {{ .Values.frontend.nodePort }}
